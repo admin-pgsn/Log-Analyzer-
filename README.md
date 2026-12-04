@@ -25,16 +25,16 @@ Everything below describes the live database `pramod-test-2` (PostgreSQL 14.24) 
 | | |
 |---|---|
 | Database | `pramod-test-2` on `pramod-test-server.postgres.database.azure.com`, port 5432, SSL required |
-| Size | 56 MB (129 tables, 5 views, 26,750 rows in total) |
+| Size | 56 MB (129 tables, 5 views, 23,744 rows in total) |
 | Extensions | `btree_gist` 1.6, `pg_trgm` 1.6, `plpgsql` 1.0, `postgis` 3.6.4, `vector` 0.8.7 |
 | Schemas | `public` (main application), `cdr` (CDR analysis), `ipdr` (IPDR analysis) |
 | Migration state | main `0029`, IPDR `0025_allow_same_file_in_cases`, CDR import `f3b8a1c6d7e2`, CDR location `0008_tower_india_admin` |
 
 | Schema | Tables and views | Rows now | Size | What it is for |
 |---|---:|---:|---:|---|
-| `public` | 61 | 15,181 | 27 MB | Accounts, organisation, case management (cases, team, history, evidence, reports, audit), integrations, and the similar-case search library. Also PostGIS system objects. |
-| `cdr` | 30 | 4,513 | 5088 kB | CDR analysis: imports, call records, custody, audit, tower master data, location findings. |
-| `ipdr` | 28 (+15 daily partitions) | 7,056 | 6224 kB | IPDR analysis: operators, uploads, internet sessions, NAT and AAA logs, subscriber data, threat intelligence, anomalies, signed exports, audit ledger. |
+| `public` | 61 | 15,386 | 27 MB | Accounts, organisation, case management (cases, team, history, evidence, reports, audit), integrations, and the similar-case search library. Also PostGIS system objects. |
+| `cdr` | 30 | 4,558 | 5152 kB | CDR analysis: imports, call records, custody, audit, tower master data, location findings. |
+| `ipdr` | 28 (+15 daily partitions) | 3,800 | 6152 kB | IPDR analysis: operators, uploads, internet sessions, NAT and AAA logs, subscriber data, threat intelligence, anomalies, signed exports, audit ledger. |
 
 Before the CDR merge, the CDR module used four extra schemas (`cdr_d1`, `cdr_contract`, `cdr_audit`, `cdr_d3`). They were merged into the one `cdr` schema by migration 0029 and the startup provisioning; no data was copied or lost (113 tables matched by row count and checksum). A dump taken just before is `backups/pramod-test-2_BEFORE-CDR-MERGE_*.dump` (not in git).
 
@@ -60,11 +60,11 @@ Migrations: `backend/alembic/versions` (head `0029`).
 |---|---:|---|
 | `organizations` | 1 | A police organisation (tenant) |
 | `police_stations` | 1 | A police station of an organisation. Only its status fields can change. |
-| `officer_registry` | 4 | The list of real officers. Only its status fields can change. |
-| `users` | 6 | All application accounts (username, name, password hash, role, clearance, organisation, station role, officer link, e-mail, phone, photo, lock state, last login). |
-| `user_stations` | 5 | Which station a user may see (an Administrator several, a Supervisor or Investigator one; a Super Admin needs none). Only its status fields can change. |
+| `officer_registry` | 5 | The list of real officers. Only its status fields can change. |
+| `users` | 7 | All application accounts (username, name, password hash, role, clearance, organisation, station role, officer link, e-mail, phone, photo, lock state, last login). |
+| `user_stations` | 6 | Which station a user may see (an Administrator several, a Supervisor or Investigator one; a Super Admin needs none). Only its status fields can change. |
 | `user_mfa` | 0 | A user's two-step verification (TOTP, phase CM-7) |
-| `authorization_events` | 20 | A change to who may access a case, or to an account's role, stations or password. Append-only: rows are never edited or deleted. |
+| `authorization_events` | 23 | A change to who may access a case, or to an account's role, stations or password. Append-only: rows are never edited or deleted. |
 | `case_access_grants` | 0 | Need-to-know access to one case above the user's clearance. |
 
 #### Case management: case, team, status and history
@@ -74,15 +74,15 @@ Migrations: `backend/alembic/versions` (head `0029`).
 | `case_families` | 7 | One investigation for its whole life. Only its status fields can change. |
 | `case_members` | 9 | A person's part in one case. Only its status fields can change. |
 | `case_folders` | 63 | A folder of a case. Append-only: rows are never edited or deleted. |
-| `case_entries` | 17 | One entry of a case's history. Append-only: rows are never edited or deleted. |
-| `case_status_events` | 7 | Every change of one of the four statuses. Append-only: rows are never edited or deleted. |
+| `case_entries` | 19 | One entry of a case's history. Append-only: rows are never edited or deleted. |
+| `case_status_events` | 9 | Every change of one of the four statuses. Append-only: rows are never edited or deleted. |
 | `case_official_references` | 4 | An official reference (FIR, complaint, court case number). Append-only: rows are never edited or deleted. |
 | `case_number_changes` | 0 | A change of a case's number (KH-2026-0001 -> ...), made by whoever oversees the case. Append-only: rows are never edited or deleted. |
 | `case_links` | 0 | The index of case links (links.py). Append-only: rows are never edited or deleted. |
 | `investigation_tasks` | 0 | A task on a case's board. Only its status fields can change. |
 | `task_events` | 0 | Every change of a task (created, status, assignee). Append-only: rows are never edited or deleted. |
 | `comments` | 0 | A comment on a case, an exhibit, a note or a task. Append-only: rows are never edited or deleted. |
-| `notifications` | 18 | A notice for one user. Only its status fields can change. |
+| `notifications` | 19 | A notice for one user. Only its status fields can change. |
 | `case_messages` | 2 | A message between people on a case's team: to the whole team (recipient empty) or privately to one member. |
 | `case_chat_reads` | 2 | How far one person has read one conversation of one case ("group" or the other person's id) |
 
@@ -111,7 +111,7 @@ Migrations: `backend/alembic/versions` (head `0029`).
 | `report_exports` | 1 | A PDF report generated for a case as of one history entry: the file's SHA-256 and where it is kept. Append-only: rows are never edited or deleted. |
 | `report_verifications` | 17 | A check of a report file against its recorded hash: the stored copy, or a copy someone submitted. Append-only: rows are never edited or deleted. |
 | `report_downloads` | 1 | A report file handed out through a one-time link: the export log. Append-only: rows are never edited or deleted. |
-| `audit_events` | 3,117 | Who did what, when. |
+| `audit_events` | 3,311 | Who did what, when. |
 | `audit_checkpoints` | 10 | A signed record of the audit chain at one point, also kept as a file in the write-once store. Append-only: rows are never edited or deleted. |
 | `job_runs` | 33 | One run of a scheduled job of the worker (scripts/worker.py), or of the same check started by hand. Append-only: rows are never edited or deleted. |
 
@@ -201,8 +201,8 @@ Migrations: `backend/cdr_alembic/import` (head `f3b8a1c6d7e2`) and `backend/cdr_
 | Table | Rows now | What it holds |
 |---|---:|---|
 | `custody_events` | 99 | Hash-linked chain of custody of each uploaded source file (received, hashed, parsed, withdrawn...), per case and import. |
-| `analysis_custody_events` | 767 | Hash-linked chain of custody for CDR analysis: every analysis action on a case (search, graph, report...) is chained to the previous one (`previous_event_hash`, `event_hash`) and points to its audit event. |
-| `audit_events` | 2,589 | Who did what, when. |
+| `analysis_custody_events` | 787 | Hash-linked chain of custody for CDR analysis: every analysis action on a case (search, graph, report...) is chained to the previous one (`previous_event_hash`, `event_hash`) and points to its audit event. |
+| `audit_events` | 2,614 | Who did what, when. |
 
 #### Analyst work
 
@@ -261,20 +261,20 @@ Migrations: `backend/ipdr_alembic/versions` (head `0025_allow_same_file_in_cases
 
 | Table | Rows now | What it holds |
 |---|---:|---|
-| `ipdr_flow` | 2,284 | PARTITIONED TABLE (one partition per day). The core IPDR data: one row per internet session or flow (subscriber IP and port, NAT public IP and port, destination IP, port and domain, protocol, bytes up and down, start, end, duration). See the partitions list below. |
+| `ipdr_flow` | 1,142 | PARTITIONED TABLE (one partition per day). The core IPDR data: one row per internet session or flow (subscriber IP and port, NAT public IP and port, destination IP, port and domain, protocol, bytes up and down, start, end, duration). See the partitions list below. |
 | `ipdr_flow_default` | 0 | Catch-all partition of `ipdr_flow` for rows outside the daily partitions. |
 | `flow_template` | 0 | NetFlow/IPFIX templates received from an exporter (needed to decode flow records). Empty when only file-based data is loaded. |
-| `aaa_session` | 90 | RADIUS/AAA accounting sessions from the operator: which subscriber (MSISDN, IMSI, IMEI) had which framed IP between start and stop, on which cell and radio type. Used to map an IP address to a person. |
-| `nat_translation` | 90 | Carrier-grade NAT logs: which private IP and port range was mapped to which public IP and port range, for how long. Used to resolve a public IP and port back to a subscriber. |
+| `aaa_session` | 45 | RADIUS/AAA accounting sessions from the operator: which subscriber (MSISDN, IMSI, IMEI) had which framed IP between start and stop, on which cell and radio type. Used to map an IP address to a person. |
+| `nat_translation` | 45 | Carrier-grade NAT logs: which private IP and port range was mapped to which public IP and port range, for how long. Used to resolve a public IP and port back to a subscriber. |
 
 #### Subscriber, device, call and cell data
 
 | Table | Rows now | What it holds |
 |---|---:|---|
-| `subscriber_profile` | 4 | Subscriber details supplied by the operator (MSISDN, IMSI, IMEI, name, address, e-mail, ID document, connection type, activation date, device model). Personal data: masked in exports unless an unmask grant exists. |
-| `device_artefact` | 28 | Device-related evidence tied to a subscriber and time (artefact type, URL, host, title, source, note). |
-| `cdr_record` | 102 | Call detail records supplied by an operator alongside IPDR data (record type, direction, A and B numbers, IMSI, IMEI, time, duration, cell, LAC). |
-| `cell_site` | 114 | Cell site master data supplied by the operator (cell id, site name, coordinates, azimuth, coverage, city, state, address, radio type). |
+| `subscriber_profile` | 2 | Subscriber details supplied by the operator (MSISDN, IMSI, IMEI, name, address, e-mail, ID document, connection type, activation date, device model). Personal data: masked in exports unless an unmask grant exists. |
+| `device_artefact` | 14 | Device-related evidence tied to a subscriber and time (artefact type, URL, host, title, source, note). |
+| `cdr_record` | 51 | Call detail records supplied by an operator alongside IPDR data (record type, direction, A and B numbers, IMSI, IMEI, time, duration, cell, LAC). |
+| `cell_site` | 57 | Cell site master data supplied by the operator (cell id, site name, coordinates, azimuth, coverage, city, state, address, radio type). |
 
 #### Threat intelligence and GeoIP
 
@@ -282,7 +282,7 @@ Migrations: `backend/ipdr_alembic/versions` (head `0025_allow_same_file_in_cases
 |---|---:|---|
 | `ti_feed_snapshot` | 5 | Each loaded threat-intelligence feed version (feed, label, source URL, SHA-256, indicator count, who loaded it). |
 | `ti_indicator` | 50 | Threat-intelligence indicators (IP network, domain or URL, category, confidence, score, validity). |
-| `ti_match` | 1,520 | Hits between flows and threat-intelligence indicators (which flow, which indicator, matched on what). |
+| `ti_match` | 760 | Hits between flows and threat-intelligence indicators (which flow, which indicator, matched on what). |
 | `geoip_version` | 2 | Each loaded GeoIP database version (source, label, SHA-256, record count, which one is active). |
 | `geoip_range` | 76 | IP ranges of the loaded GeoIP database (network, country, region, city, coordinates, ASN and organisation). |
 
@@ -298,7 +298,7 @@ Migrations: `backend/ipdr_alembic/versions` (head `0025_allow_same_file_in_cases
 | Table | Rows now | What it holds |
 |---|---:|---|
 | `exports` | 10 | Signed export packages produced for a case: who made it, format, the query and its SHA-256, row count, masked or unmasked, justification, recipient, file list with hashes, manifest hash, Ed25519 signature, key fingerprint, and deletion tombstone. |
-| `audit_ledger` | 348 | Hash-chained audit ledger of everything done in IPDR (who, action, target, case, justification, client IP, outcome, previous hash and own hash). Append-only. |
+| `audit_ledger` | 350 | Hash-chained audit ledger of everything done in IPDR (who, action, target, case, justification, client IP, outcome, previous hash and own hash). Append-only. |
 
 #### Technical
 
@@ -352,7 +352,7 @@ Foreign keys:
 </details>
 
 <details>
-<summary><code>public.officer_registry</code> - table, 4 rows, 9 columns</summary>
+<summary><code>public.officer_registry</code> - table, 5 rows, 9 columns</summary>
 
 The list of real officers. Only its status fields can change.
 
@@ -379,7 +379,7 @@ Foreign keys:
 </details>
 
 <details>
-<summary><code>public.users</code> - table, 6 rows, 22 columns</summary>
+<summary><code>public.users</code> - table, 7 rows, 22 columns</summary>
 
 All application accounts (username, name, password hash, role, clearance, organisation, station role, officer link, e-mail, phone, photo, lock state, last login).
 
@@ -418,7 +418,7 @@ Foreign keys:
 </details>
 
 <details>
-<summary><code>public.user_stations</code> - table, 5 rows, 7 columns</summary>
+<summary><code>public.user_stations</code> - table, 6 rows, 7 columns</summary>
 
 Which station a user may see (an Administrator several, a Supervisor or Investigator one; a Super Admin needs none). Only its status fields can change.
 
@@ -463,7 +463,7 @@ Foreign keys:
 </details>
 
 <details>
-<summary><code>public.authorization_events</code> - table, 20 rows, 10 columns</summary>
+<summary><code>public.authorization_events</code> - table, 23 rows, 10 columns</summary>
 
 A change to who may access a case, or to an account's role, stations or password. Append-only: rows are never edited or deleted.
 
@@ -600,7 +600,7 @@ Foreign keys:
 </details>
 
 <details>
-<summary><code>public.case_entries</code> - table, 17 rows, 12 columns</summary>
+<summary><code>public.case_entries</code> - table, 19 rows, 12 columns</summary>
 
 One entry of a case's history. Append-only: rows are never edited or deleted.
 
@@ -627,7 +627,7 @@ Foreign keys:
 </details>
 
 <details>
-<summary><code>public.case_status_events</code> - table, 7 rows, 8 columns</summary>
+<summary><code>public.case_status_events</code> - table, 9 rows, 8 columns</summary>
 
 Every change of one of the four statuses. Append-only: rows are never edited or deleted.
 
@@ -801,7 +801,7 @@ Foreign keys:
 </details>
 
 <details>
-<summary><code>public.notifications</code> - table, 18 rows, 7 columns</summary>
+<summary><code>public.notifications</code> - table, 19 rows, 7 columns</summary>
 
 A notice for one user. Only its status fields can change.
 
@@ -1173,7 +1173,7 @@ Foreign keys:
 </details>
 
 <details>
-<summary><code>public.audit_events</code> - table, 3,117 rows, 13 columns</summary>
+<summary><code>public.audit_events</code> - table, 3,311 rows, 13 columns</summary>
 
 Who did what, when.
 
@@ -2207,7 +2207,7 @@ Foreign keys:
 </details>
 
 <details>
-<summary><code>cdr.analysis_custody_events</code> - table, 767 rows, 15 columns</summary>
+<summary><code>cdr.analysis_custody_events</code> - table, 787 rows, 15 columns</summary>
 
 Hash-linked chain of custody for CDR analysis: every analysis action on a case (search, graph, report...) is chained to the previous one (`previous_event_hash`, `event_hash`) and points to its audit event.
 
@@ -2232,7 +2232,7 @@ Hash-linked chain of custody for CDR analysis: every analysis action on a case (
 </details>
 
 <details>
-<summary><code>cdr.audit_events</code> - table, 2,589 rows, 11 columns</summary>
+<summary><code>cdr.audit_events</code> - table, 2,614 rows, 11 columns</summary>
 
 Who did what, when.
 
@@ -2843,7 +2843,7 @@ Foreign keys:
 </details>
 
 <details>
-<summary><code>ipdr.ipdr_flow</code> - partitioned table, 2,284 rows, 43 columns</summary>
+<summary><code>ipdr.ipdr_flow</code> - partitioned table, 1,142 rows, 43 columns</summary>
 
 PARTITIONED TABLE (one partition per day). The core IPDR data: one row per internet session or flow (subscriber IP and port, NAT public IP and port, destination IP, port and domain, protocol, bytes up and down, start, end, duration). See the partitions list below.
 
@@ -2991,7 +2991,7 @@ Foreign keys:
 </details>
 
 <details>
-<summary><code>ipdr.aaa_session</code> - table, 90 rows, 20 columns</summary>
+<summary><code>ipdr.aaa_session</code> - table, 45 rows, 20 columns</summary>
 
 RADIUS/AAA accounting sessions from the operator: which subscriber (MSISDN, IMSI, IMEI) had which framed IP between start and stop, on which cell and radio type. Used to map an IP address to a person.
 
@@ -3029,7 +3029,7 @@ Foreign keys:
 </details>
 
 <details>
-<summary><code>ipdr.nat_translation</code> - table, 90 rows, 19 columns</summary>
+<summary><code>ipdr.nat_translation</code> - table, 45 rows, 19 columns</summary>
 
 Carrier-grade NAT logs: which private IP and port range was mapped to which public IP and port range, for how long. Used to resolve a public IP and port back to a subscriber.
 
@@ -3064,7 +3064,7 @@ Foreign keys:
 </details>
 
 <details>
-<summary><code>ipdr.subscriber_profile</code> - table, 4 rows, 20 columns</summary>
+<summary><code>ipdr.subscriber_profile</code> - table, 2 rows, 20 columns</summary>
 
 Subscriber details supplied by the operator (MSISDN, IMSI, IMEI, name, address, e-mail, ID document, connection type, activation date, device model). Personal data: masked in exports unless an unmask grant exists.
 
@@ -3102,7 +3102,7 @@ Foreign keys:
 </details>
 
 <details>
-<summary><code>ipdr.device_artefact</code> - table, 28 rows, 16 columns</summary>
+<summary><code>ipdr.device_artefact</code> - table, 14 rows, 16 columns</summary>
 
 Device-related evidence tied to a subscriber and time (artefact type, URL, host, title, source, note).
 
@@ -3136,7 +3136,7 @@ Foreign keys:
 </details>
 
 <details>
-<summary><code>ipdr.cdr_record</code> - table, 102 rows, 16 columns</summary>
+<summary><code>ipdr.cdr_record</code> - table, 51 rows, 16 columns</summary>
 
 Call detail records supplied by an operator alongside IPDR data (record type, direction, A and B numbers, IMSI, IMEI, time, duration, cell, LAC).
 
@@ -3170,7 +3170,7 @@ Foreign keys:
 </details>
 
 <details>
-<summary><code>ipdr.cell_site</code> - table, 114 rows, 17 columns</summary>
+<summary><code>ipdr.cell_site</code> - table, 57 rows, 17 columns</summary>
 
 Cell site master data supplied by the operator (cell id, site name, coordinates, azimuth, coverage, city, state, address, radio type).
 
@@ -3252,7 +3252,7 @@ Foreign keys:
 </details>
 
 <details>
-<summary><code>ipdr.ti_match</code> - table, 1,520 rows, 8 columns</summary>
+<summary><code>ipdr.ti_match</code> - table, 760 rows, 8 columns</summary>
 
 Hits between flows and threat-intelligence indicators (which flow, which indicator, matched on what).
 
@@ -3431,7 +3431,7 @@ Foreign keys:
 </details>
 
 <details>
-<summary><code>ipdr.audit_ledger</code> - table, 348 rows, 14 columns</summary>
+<summary><code>ipdr.audit_ledger</code> - table, 350 rows, 14 columns</summary>
 
 Hash-chained audit ledger of everything done in IPDR (who, action, target, case, justification, client IP, outcome, previous hash and own hash). Append-only.
 
