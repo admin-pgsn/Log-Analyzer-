@@ -12,29 +12,34 @@ Local (Docker Desktop): `docker compose -p case-search --profile app up -d`, the
 
 Azure App Service: build `deploy/azure-zip/build-zip.ps1`, then `az webapp deploy --type zip --async true` (resource group `Pramod_rg`, app `pramod-test-2`). Local and Azure share one database, so a schema change reaches both at once; the app that runs the older code can break until it is deployed too.
 
-More guides: `docs/` (deployment, security review, CDR and case-management design, handover).
+More guides: `docs/` (deployment, security review, CDR and case-management design, handover). Full database documentation, one file per schema: [`docs/database/`](docs/database/) ([`public`](docs/database/public.md), [`cdr`](docs/database/cdr.md), [`ipdr`](docs/database/ipdr.md)).
 
 ---
 
 # Database reference
 
-Everything below describes the live database `pramod-test-2` (PostgreSQL 14.24) as read on **2026-12-04**. Row counts are a snapshot and change as people work. Table and column lists are generated from the database itself, so they match what is really there. No personal data values are written in this file, only column names.
+Everything below describes the live database `pramod-test-2` (PostgreSQL 14.24). Section 1 was refreshed on **2026-12-07**; sections 3 to 6 were read on **2026-12-04**, so their row counts are older. Row counts are a snapshot and change as people work. Table and column lists are generated from the database itself, so they match what is really there. No personal data values are written in this file, only column names.
+
+The complete and current reference, one file per schema (tables, columns, keys, indexes, views, partitions, relationships, triggers, functions, sequences, access), is in [`docs/database/`](docs/database/): [`public.md`](docs/database/public.md), [`cdr.md`](docs/database/cdr.md), [`ipdr.md`](docs/database/ipdr.md). Each file starts with a numbered quick reference: one line per table and the data it stores.
 
 ## 1. At a glance
 
 | | |
 |---|---|
 | Database | `pramod-test-2` on `pramod-test-server.postgres.database.azure.com`, port 5432, SSL required |
-| Size | 56 MB (129 tables, 5 views, 23,744 rows in total) |
+| Size | 39.5 MB of tables and indexes in the three schemas: 113 tables (as pgAdmin counts them; 129 if the 16 `ipdr_flow` partitions are counted separately), 5 views, 26,609 rows in total (8,500 of them PostGIS reference rows) |
 | Extensions | `btree_gist` 1.6, `pg_trgm` 1.6, `plpgsql` 1.0, `postgis` 3.6.4, `vector` 0.8.7 |
 | Schemas | `public` (main application), `cdr` (CDR analysis), `ipdr` (IPDR analysis) |
 | Migration state | main `0029`, IPDR `0025_allow_same_file_in_cases`, CDR import `f3b8a1c6d7e2`, CDR location `0008_tower_india_admin` |
 
-| Schema | Tables and views | Rows now | Size | What it is for |
-|---|---:|---:|---:|---|
-| `public` | 61 | 15,386 | 27 MB | Accounts, organisation, case management (cases, team, history, evidence, reports, audit), integrations, and the similar-case search library. Also PostGIS system objects. |
-| `cdr` | 30 | 4,558 | 5152 kB | CDR analysis: imports, call records, custody, audit, tower master data, location findings. |
-| `ipdr` | 28 (+15 daily partitions) | 3,800 | 6152 kB | IPDR analysis: operators, uploads, internet sessions, NAT and AAA logs, subscriber data, threat intelligence, anomalies, signed exports, audit ledger. |
+| Schema | Tables | Views | Rows now | Size | What it is for | Details |
+|---|---:|---:|---:|---:|---|---|
+| `public` | 59 (58 app + 1 PostGIS `spatial_ref_sys`) | 2 (PostGIS) | 16,282 (7,782 app + 8,500 PostGIS) | 27.6 MB | Accounts, organisation, case management (cases, team, history, evidence, reports, audit), integrations, and the similar-case search library. Also PostGIS system objects. | [public.md](docs/database/public.md) |
+| `cdr` | 27 | 3 | 5,489 | 5.7 MB | CDR analysis: imports, call records, custody, audit, tower master data, location findings. | [cdr.md](docs/database/cdr.md) |
+| `ipdr` | 27 (`ipdr_flow` split into 16 daily partitions) | 0 | 4,838 | 6.2 MB | IPDR analysis: operators, uploads, internet sessions, NAT and AAA logs, subscriber data, threat intelligence, anomalies, signed exports, audit ledger. | [ipdr.md](docs/database/ipdr.md) |
+| **Total** | **113** | **5** | **26,609** | **39.5 MB** | | |
+
+The table counts match pgAdmin: it lists `ipdr_flow`'s partitions under the table itself, not in the Tables count.
 
 Before the CDR merge, the CDR module used four extra schemas (`cdr_d1`, `cdr_contract`, `cdr_audit`, `cdr_d3`). They were merged into the one `cdr` schema by migration 0029 and the startup provisioning; no data was copied or lost (113 tables matched by row count and checksum). A dump taken just before is `backups/pramod-test-2_BEFORE-CDR-MERGE_*.dump` (not in git).
 
@@ -47,7 +52,7 @@ Before the CDR merge, the CDR module used four extra schemas (`cdr_d1`, `cdr_con
 - **Case id.** `KH-YYYY-NNNN` is the common key: `public.case_families.display_id`, `ipdr.case_links.case_ref`, `cdr.*.case_id`.
 - **Report check.** "Check a report file" hashes an uploaded PDF and looks for it in `public.report_exports` (case reports), `ipdr.exports.files` (IPDR export PDFs), `cdr.audit_events` (CDR analysis reports, action `report.export`) and `cdr.d3_file_object` (CDR location reports). Each check is recorded in `public.report_verifications`.
 - **Logins (roles).** `cdr_contract_reader`, `cdr_it_audit_r`, `cdr_it_audit_w`, `cdr_it_d2`, `cdr_it_migrator`, `cdr_it_reader`, `cm_runtime`, `d3_app`, `d3_owner`, `ipdr_app`, `ipdr_owner`, and the server's admin login (name in `.env`). The application connects with the login set in `.env` (`POSTGRES_USER`), or with one optional single login set by `KH_DB_USER` / `KH_DB_PASSWORD`; the per-module logins are used by their modules where configured. Passwords are never stored in this repository.
-- **Programmed objects.** 101 triggers on 75 tables (append-only and status-only guards, chain checks) and functions in `public` (PostGIS and Knight Hawk), `cdr` (23) and `ipdr` (10).
+- **Programmed objects.** 101 triggers on 75 tables (append-only and status-only guards, chain checks) and functions in `public` (14 Knight Hawk functions, plus 1,107 from extensions such as PostGIS), `cdr` (23) and `ipdr` (10).
 - **File naming.** PDFs are saved as `<case>-<kind>-<number>-v1.pdf`: `RPT` case report, `IPDR` export PDF, `CDR` analysis report, `CDRL` location report (for example `KH-2026-0007-IPDR-0001-v1.pdf`).
 
 ## 3. Schema `public` (main application)
