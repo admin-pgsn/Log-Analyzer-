@@ -12,7 +12,7 @@ Local (Docker Desktop): `docker compose -p case-search --profile app up -d`, the
 
 Azure App Service: build `deploy/azure-zip/build-zip.ps1`, then `az webapp deploy --type zip --async true` (resource group `Pramod_rg`, app `pramod-test-2`). Local and Azure share one database, so a schema change reaches both at once; the app that runs the older code can break until it is deployed too.
 
-More guides: `docs/` (deployment, security review, CDR and case-management design, handover). Full database documentation, one file per schema: [`docs/database/`](docs/database/) ([`public`](docs/database/public.md), [`cdr`](docs/database/cdr.md), [`ipdr`](docs/database/ipdr.md)).
+More guides: `docs/` (deployment, security review, CDR and case-management design, handover). Full database documentation: [`docs/database/`](docs/database/), starting at [`docs/database/README.md`](docs/database/README.md), with one file per schema ([`public`](docs/database/public.md), [`cdr`](docs/database/cdr.md), [`ipdr`](docs/database/ipdr.md)).
 
 ---
 
@@ -20,7 +20,7 @@ More guides: `docs/` (deployment, security review, CDR and case-management desig
 
 Everything below describes the live database `pramod-test-2` (PostgreSQL 14.24). Section 1 was refreshed on **2026-12-07**; sections 3 to 6 were read on **2026-12-04**, so their row counts are older. Row counts are a snapshot and change as people work. Table and column lists are generated from the database itself, so they match what is really there. No personal data values are written in this file, only column names.
 
-The complete and current reference, one file per schema (tables, columns, keys, indexes, views, partitions, relationships, triggers, functions, sequences, access), is in [`docs/database/`](docs/database/): [`public.md`](docs/database/public.md), [`cdr.md`](docs/database/cdr.md), [`ipdr.md`](docs/database/ipdr.md). Each file starts with a numbered quick reference: one line per table and the data it stores.
+The complete and current reference, one file per schema (tables, columns, keys, indexes, views, partitions, relationships, triggers, functions, sequences, access), is in [`docs/database/`](docs/database/): [`public.md`](docs/database/public.md), [`cdr.md`](docs/database/cdr.md), [`ipdr.md`](docs/database/ipdr.md). Start with [`docs/database/README.md`](docs/database/README.md): how the three schemas connect, where to look for what, and a glossary of terms. Each schema file starts with a quick reference grouped by area: one numbered row per table with what it stores, when it is stored and where it's read. Its Overview includes a diagram of how the data flows.
 
 ## 1. At a glance
 

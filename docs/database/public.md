@@ -2,71 +2,125 @@
 
 Database `pramod-test-2` (PostgreSQL 14.24) on the shared Azure server, read on **2026-12-07 07:03 UTC**. Row counts and sizes are a snapshot: they change as people work. Structure (tables, columns, keys, indexes, triggers) is read from the database itself. No data values are shown in this file, only names, types and counts.
 
-Other schemas of the same database: [`cdr`](cdr.md), [`ipdr`](ipdr.md).
+Other schemas of the same database: [`cdr`](cdr.md), [`ipdr`](ipdr.md). New here? Start with [README.md](README.md): how the three schemas connect, where to look, and a glossary of terms.
 
-## Quick reference: tables and what they store
+## Quick reference: tables, what they store, when it is stored and where it's read
 
-One line per table: **table name: the data it stores**. Click a name for its full details.
+One row per table, grouped by area: what it stores, **when it is stored** (the action that saves the data) and **where it's read** (the screens, checks and features that use it). Click a name for its full details. New to these terms? See the glossary in [README.md](README.md#glossary).
 
-1. [`organizations`](#public-organizations): A police organisation (tenant)
-2. [`police_stations`](#public-police_stations): A police station of an organisation
-3. [`officer_registry`](#public-officer_registry): The list of real officers
-4. [`users`](#public-users): Application accounts: username, name, role, clearance, station, contact, photo, login state
-5. [`user_stations`](#public-user_stations): Which police stations each user may see
-6. [`user_mfa`](#public-user_mfa): Each user's two-step verification setup (encrypted secret, when confirmed)
-7. [`authorization_events`](#public-authorization_events): Changes to case access, or to an account's role, stations or password
-8. [`case_access_grants`](#public-case_access_grants): Need-to-know access to one case above the user's clearance
-9. [`case_families`](#public-case_families): The cases: number, title, type, priority, classification, statuses, reporter details
-10. [`case_members`](#public-case_members): Team members of each case and their role (who added or removed them, when)
-11. [`case_folders`](#public-case_folders): A folder of a case
-12. [`case_entries`](#public-case_entries): The case history: one hash-chained entry per change to a case
-13. [`case_status_events`](#public-case_status_events): Every status change of a case: field, old value, new value, who, why, when
-14. [`case_official_references`](#public-case_official_references): Official references of a case: FIR, complaint, court case number
-15. [`case_number_changes`](#public-case_number_changes): Changes of a case's number (KH-2026-0001 → ...), and who made them
-16. [`case_links`](#public-case_links): Links from a case to another case or a historical judgment (type, reason, who)
-17. [`investigation_tasks`](#public-investigation_tasks): A task on a case's board
-18. [`task_events`](#public-task_events): Every change of a task (created, status, assignee)
-19. [`comments`](#public-comments): A comment on a case, an exhibit, a note or a task
-20. [`notifications`](#public-notifications): A notice for one user
-21. [`case_messages`](#public-case_messages): Chat messages on a case: to the whole team or privately to one member
-22. [`case_chat_reads`](#public-case_chat_reads): How far one person has read one conversation of one case ("group" or the other person's id)
-23. [`artifacts`](#public-artifacts): Notes, analyses and summaries in a case folder (content kept in artifact_versions)
-24. [`artifact_versions`](#public-artifact_versions): One version of an artifact
-25. [`evidence_items`](#public-evidence_items): An original exhibit, in one folder of the case
-26. [`evidence_versions`](#public-evidence_versions): The original version of each exhibit (exactly one per item)
-27. [`evidence_objects`](#public-evidence_objects): File bytes in the write-once evidence store, stored once per SHA-256
-28. [`evidence_source_references`](#public-evidence_source_references): Where an exhibit came from in another system (provenance)
-29. [`evidence_integrity_checks`](#public-evidence_integrity_checks): A re-computation of a stored file's SHA-256
-30. [`chain_of_custody_events`](#public-chain_of_custody_events): One event in an exhibit's chain of custody
-31. [`report_exports`](#public-report_exports): PDF reports generated for a case: file SHA-256 and where it is kept
-32. [`report_verifications`](#public-report_verifications): Checks of a report file against its recorded hash (stored or submitted copy)
-33. [`report_downloads`](#public-report_downloads): Report files handed out through one-time links (the export log)
-34. [`audit_events`](#public-audit_events): Who did what, when
-35. [`audit_checkpoints`](#public-audit_checkpoints): Signed snapshots of the audit chain, also kept as files in the write-once store
-36. [`job_runs`](#public-job_runs): Runs of the worker's scheduled jobs (or the same checks started by hand)
-37. [`legal_holds`](#public-legal_holds): Legal holds on cases: while active, no archiving or retention decision
-38. [`retention_policies`](#public-retention_policies): How long closed cases are kept before their retention is reviewed
-39. [`retention_decisions`](#public-retention_decisions): Retention decisions per case: proposed by one person, decided by another
-40. [`integration_sources`](#public-integration_sources): Outside systems allowed to add findings to cases, with their access policy
-41. [`integration_source_events`](#public-integration_source_events): Changes to integration sources: registered, disabled, enabled, key rotated
-42. [`integration_imports`](#public-integration_imports): Findings received from outside systems and added to cases (provenance)
-43. [`integration_indicators`](#public-integration_indicators): Identifiers in imported findings (IP, domain, phone, IMEI...) to match across cases
-44. [`object_texts`](#public-object_texts): Extracted text of each case file or note, read once (Case Intelligence index)
-45. [`object_pages`](#public-object_pages): Cleaned text of each page of case content (for timelines and citations)
-46. [`object_chunks`](#public-object_chunks): Passages of case content (text, pages, embedding) used for search inside a case
-47. [`cases`](#public-cases): Historical Supreme Court judgments searched by Similar-case search (title, outcome, dates...)
-48. [`case_documents`](#public-case_documents): A source file belonging to a case (e.g. a judgment PDF)
-49. [`document_pages`](#public-document_pages): Cleaned text of one page, kept so pages can be shown and cited without re-reading the file
-50. [`document_chunks`](#public-document_chunks): A passage of document text: the unit that keyword and semantic search work on
-51. [`document_provisions`](#public-document_provisions): Statutory provisions cited in a judgment, found automatically
-52. [`case_events`](#public-case_events): Dated events on a judgment's timeline, each linked to its document and page
-53. [`case_entities`](#public-case_entities): A named thing a document mentions (for now: courts and tribunals), found automatically
-54. [`ingestion_runs`](#public-ingestion_runs): One execution of an import, for provenance ("which run brought this record in?")
-55. [`uploads`](#public-uploads): A new case document uploaded to find similar historical cases
-56. [`upload_chunks`](#public-upload_chunks): Passages of an uploaded document (text, pages, embedding) to find similar cases
-57. [`idempotency_keys`](#public-idempotency_keys): First answer to a repeated create request, so a retry doesn't make a duplicate
-58. [`alembic_version`](#public-alembic_version): Migration marker: which version of the main database structure is applied
-59. [`spatial_ref_sys`](#9-postgis-system-objects) (PostGIS): Coordinate-system reference list from the PostGIS extension, not app data
+**Organisation, people and access**
+
+| # | Table | What it stores | When it is stored & where it's read |
+|---:|---|---|---|
+| **1** | [`organizations`](#public-organizations) | A police organisation (tenant) | **Stored:** Once, at database setup (the default organisation); an admin can rename it or change its case-number prefix. **Read:** New cases (number prefix), new accounts, the organisation overview. |
+| **2** | [`police_stations`](#public-police_stations) | A police station of an organisation | **Stored:** An admin adds a station or edits its details. **Read:** Station pickers when creating an account or registering, profile pages, station dashboards and officer views. |
+| **3** | [`officer_registry`](#public-officer_registry) | The list of real officers | **Stored:** An admin adds an officer to the registry. **Read:** When someone registers themselves (they must match a listed officer), when a role changes, and on the People lists and profiles. |
+| **4** | [`users`](#public-users) | Application accounts: username, name, role, clearance, station, contact, photo, login state | **Stored:** Admin creates an account, an officer registers, or the `create_user` script; logins and profile edits update it. **Read:** Every signed-in request (who is calling), audit log, CDR and IPDR sessions. |
+| **5** | [`user_stations`](#public-user_stations) | Which police stations each user may see | **Stored:** When an account is created, and when an admin changes a user's stations. **Read:** Access checks ("my stations"), the case-team colleague picker, people and station dashboards. |
+| **6** | [`user_mfa`](#public-user_mfa) | Each user's two-step verification setup (encrypted secret, when confirmed) | **Stored:** When a user sets up two-step verification (start, confirm) or turns it off. **Read:** At login, the second step checks the code against this secret; the account page shows whether it is on. |
+| **7** | [`authorization_events`](#public-authorization_events) | Changes to case access, or to an account's role, stations or password | **Stored:** Each time case access is given or used, or an account's role, stations or password changes (also by the `create_user` script). **Read:** The case's Access history, for the team and for admins. |
+| **8** | [`case_access_grants`](#public-case_access_grants) | Need-to-know access to one case above the user's clearance | **Stored:** Only by the command-line script `scripts/grant_access.py`; there is no screen for it. **Read:** Every access check, so a user can open that one case above their clearance. |
+
+**Case management: case, team, status and history**
+
+| # | Table | What it stores | When it is stored & where it's read |
+|---:|---|---|---|
+| **9** | [`case_families`](#public-case_families) | The cases: number, title, type, priority, classification, statuses, reporter details | **Stored:** A user creates a new case; status, number and details change later through case actions. **Read:** Case lists, case pages, dashboards, every access check, and when CDR or IPDR opens a case. |
+| **10** | [`case_members`](#public-case_members) | Team members of each case and their role (who added or removed them, when) | **Stored:** Case created (creator becomes lead); the lead adds or removes officers or hands over the lead role. **Read:** Every access check (is this user on the team?), Team tab, case chat, dashboards. |
+| **11** | [`case_folders`](#public-case_folders) | A folder of a case | **Stored:** Standard folders are made with each case; users add more; some actions create one when needed. **Read:** Case files list, adding notes and evidence, withdrawing files. |
+| **12** | [`case_entries`](#public-case_entries) | The case history: one hash-chained entry per change to a case | **Stored:** Automatically, one entry for every change to a case (created, notes, evidence, status, team...). **Read:** Case History tab, dashboard totals, and the chain check that detects tampering. |
+| **13** | [`case_status_events`](#public-case_status_events) | Every status change of a case: field, old value, new value, who, why, when | **Stored:** When a case is created, when its status changes, and when an item is sealed. **Read:** The case detail page, dashboards (date closed), and the retention review (how long since the case closed). |
+| **14** | [`case_official_references`](#public-case_official_references) | Official references of a case: FIR, complaint, court case number | **Stored:** When a case is created with references, or a user adds one later. **Read:** Case summaries and labels, search by reference, the case timeline, and the case record the chat assistant reads. |
+| **15** | [`case_number_changes`](#public-case_number_changes) | Changes of a case's number (KH-2026-0001 → ...), and who made them | **Stored:** When a case's number is changed. **Read:** Case search (old numbers still match), the case detail page, and the check that a number is not reused. |
+| **16** | [`case_links`](#public-case_links) | Links from a case to another case or a historical judgment (type, reason, who) | **Stored:** A user links a case to another case or to a historical judgment. **Read:** The case Links panel; imports from outside systems use it to find linked cases. |
+| **17** | [`investigation_tasks`](#public-investigation_tasks) | A task on a case's board | **Stored:** A user creates a task on a case's board; status and assignee changes update it. **Read:** The case task board, My tasks, task details, comments on tasks, dashboards and the admin overview. |
+| **18** | [`task_events`](#public-task_events) | Every change of a task (created, status, assignee) | **Stored:** When a task is created, assigned to someone, or its status changes. **Read:** The task's detail page (its history). |
+| **19** | [`comments`](#public-comments) | A comment on a case, an exhibit, a note or a task | **Stored:** A user adds a comment. **Read:** The comment list under the case, exhibit, note or task. |
+| **20** | [`notifications`](#public-notifications) | A notice for one user | **Stored:** When something concerns a user: added to a team, task assigned, chat message, legal hold, CDR evidence alert. **Read:** The notification bell and list, live updates. |
+| **21** | [`case_messages`](#public-case_messages) | Chat messages on a case: to the whole team or privately to one member | **Stored:** A team member sends a message in the case chat. **Read:** The case chat: conversations and their messages. |
+| **22** | [`case_chat_reads`](#public-case_chat_reads) | How far one person has read one conversation of one case ("group" or the other person's id) | **Stored:** When a user opens a case conversation (marks it read). **Read:** Unread message counts. |
+
+**Case content: notes and versions**
+
+| # | Table | What it stores | When it is stored & where it's read |
+|---:|---|---|---|
+| **23** | [`artifacts`](#public-artifacts) | Notes, analyses and summaries in a case folder (content kept in artifact_versions) | **Stored:** A user writes a new note, analysis or summary in a case folder. **Read:** The case files list, revising and sealing notes, case reports, and access checks for hidden items. |
+| **24** | [`artifact_versions`](#public-artifact_versions) | One version of an artifact | **Stored:** Every save or revision of a note adds one version. **Read:** Showing a note and its history, case reports, and descriptions of imported findings. |
+
+**Evidence**
+
+| # | Table | What it stores | When it is stored & where it's read |
+|---:|---|---|---|
+| **25** | [`evidence_items`](#public-evidence_items) | An original exhibit, in one folder of the case | **Stored:** A user uploads an exhibit into a case folder. **Read:** Case files, exhibit pages, access checks, integrity reports and case reports. |
+| **26** | [`evidence_versions`](#public-evidence_versions) | The original version of each exhibit (exactly one per item) | **Stored:** Once, when the exhibit is added (the original version). **Read:** Exhibit pages, integrity reports, case report previews, the admin overview and `scripts/verify_evidence.py`. |
+| **27** | [`evidence_objects`](#public-evidence_objects) | File bytes in the write-once evidence store, stored once per SHA-256 | **Stored:** When an exhibit is added and its file is stored in the write-once store. **Read:** Downloads and integrity checks, the daily sweep, and Case Intelligence indexing of the file. |
+| **28** | [`evidence_source_references`](#public-evidence_source_references) | Where an exhibit came from in another system (provenance) | **Stored:** When an exhibit is added with a source in another system. **Read:** The exhibit's detail page (where it came from). |
+| **29** | [`evidence_integrity_checks`](#public-evidence_integrity_checks) | A re-computation of a stored file's SHA-256 | **Stored:** The worker's daily evidence sweep, or a user asking to verify an exhibit. **Read:** Exhibit pages (last check), integrity reports, and accepting a custody hand-over (is the file intact?). |
+| **30** | [`chain_of_custody_events`](#public-chain_of_custody_events) | One event in an exhibit's chain of custody | **Stored:** When an exhibit is added, handed over, accepted, declined, or opened or downloaded. **Read:** The exhibit's custody chain and current holder, evidence views and downloads. |
+
+**Reports and audit**
+
+| # | Table | What it stores | When it is stored & where it's read |
+|---:|---|---|---|
+| **31** | [`report_exports`](#public-report_exports) | PDF reports generated for a case: file SHA-256 and where it is kept | **Stored:** A user generates a signed PDF report for a case. **Read:** The case's report list, download links, and "Check a report file". |
+| **32** | [`report_verifications`](#public-report_verifications) | Checks of a report file against its recorded hash (stored or submitted copy) | **Stored:** When someone checks a stored report, or uploads a copy in "Check a report file". **Read:** The report's check history and report pages. |
+| **33** | [`report_downloads`](#public-report_downloads) | Report files handed out through one-time links (the export log) | **Stored:** When a one-time download link for a report is used. **Read:** The report's history (who downloaded it, when). |
+| **34** | [`audit_events`](#public-audit_events) | Who did what, when | **Stored:** Logins, searches, case actions and admin actions in the main application. **Read:** The admin audit log, a case's admin audit, the governance overview and audit checkpoints. |
+| **35** | [`audit_checkpoints`](#public-audit_checkpoints) | Signed snapshots of the audit chain, also kept as files in the write-once store | **Stored:** The worker's scheduled job (or an admin running it by hand) creates a checkpoint. **Read:** The governance page and the audit verification. |
+| **36** | [`job_runs`](#public-job_runs) | Runs of the worker's scheduled jobs (or the same checks started by hand) | **Stored:** Each time the worker runs a scheduled job (checkpoints, chain and evidence checks). **Read:** The governance page, the worker (what is due) and `scripts/readiness_check.py`. |
+
+**Governance**
+
+| # | Table | What it stores | When it is stored & where it's read |
+|---:|---|---|---|
+| **37** | [`legal_holds`](#public-legal_holds) | Legal holds on cases: while active, no archiving or retention decision | **Stored:** An admin places or releases a legal hold on a case. **Read:** Case pages, the governance page, and the retention review (a held case is skipped). |
+| **38** | [`retention_policies`](#public-retention_policies) | How long closed cases are kept before their retention is reviewed | **Stored:** An admin creates or retires a policy. **Read:** The retention review that proposes decisions for closed cases. |
+| **39** | [`retention_decisions`](#public-retention_decisions) | Retention decisions per case: proposed by one person, decided by another | **Stored:** When a retention decision is proposed, decided or withdrawn. **Read:** The governance and retention pages. |
+
+**Integrations**
+
+| # | Table | What it stores | When it is stored & where it's read |
+|---:|---|---|---|
+| **40** | [`integration_sources`](#public-integration_sources) | Outside systems allowed to add findings to cases, with their access policy | **Stored:** An admin registers a source, rotates its key, or enables or disables it. **Read:** Every request from that system (key and policy check), and the sources list. |
+| **41** | [`integration_source_events`](#public-integration_source_events) | Changes to integration sources: registered, disabled, enabled, key rotated | **Stored:** When a source is registered, enabled, disabled or its key rotated. **Read:** The integration sources list. |
+| **42** | [`integration_imports`](#public-integration_imports) | Findings received from outside systems and added to cases (provenance) | **Stored:** When an outside system sends findings that are added to a case. **Read:** Import details, the case timeline, case reports, and the sources list. |
+| **43** | [`integration_indicators`](#public-integration_indicators) | Identifiers in imported findings (IP, domain, phone, IMEI...) to match across cases | **Stored:** With each import, one row per identifier in the findings. **Read:** "Other cases" matching: which cases share the same identifier. |
+
+**Case Intelligence (search inside a case)**
+
+| # | Table | What it stores | When it is stored & where it's read |
+|---:|---|---|---|
+| **44** | [`object_texts`](#public-object_texts) | Extracted text of each case file or note, read once (Case Intelligence index) | **Stored:** When Case Intelligence indexes a new note or exhibit (in the background). **Read:** Re-indexing and the text shown by search inside a case. |
+| **45** | [`object_pages`](#public-object_pages) | Cleaned text of each page of case content (for timelines and citations) | **Stored:** When Case Intelligence indexes a file. **Read:** The case timeline. |
+| **46** | [`object_chunks`](#public-object_chunks) | Passages of case content (text, pages, embedding) used for search inside a case | **Stored:** When Case Intelligence indexes a file, and when missing embeddings are filled in. **Read:** Search inside a case, the case chat assistant, and similar investigations. |
+
+**Similar-case search library and uploads**
+
+| # | Table | What it stores | When it is stored & where it's read |
+|---:|---|---|---|
+| **47** | [`cases`](#public-cases) | Historical Supreme Court judgments searched by Similar-case search (title, outcome, dates...) | **Stored:** The judgment import (ingestion scripts); marked as indexed after embedding. **Read:** Case search lists and filters, Similar-case results, links to judgments, and offence suggestions. |
+| **48** | [`case_documents`](#public-case_documents) | A source file belonging to a case (e.g. a judgment PDF) | **Stored:** The judgment import. **Read:** Document processing, provision and timeline extraction, and the labels review script. |
+| **49** | [`document_pages`](#public-document_pages) | Cleaned text of one page, kept so pages can be shown and cited without re-reading the file | **Stored:** When a judgment document is processed. **Read:** Provision and timeline extraction, and showing pages. |
+| **50** | [`document_chunks`](#public-document_chunks) | A passage of document text: the unit that keyword and semantic search work on | **Stored:** When a judgment is processed; embeddings are added afterwards. **Read:** Keyword search, meaning-based search, Similar-case search, "explain", and the chat assistant. |
+| **51** | [`document_provisions`](#public-document_provisions) | Statutory provisions cited in a judgment, found automatically | **Stored:** Provision extraction (`scripts/extract_provisions.py`). **Read:** Citations shown for a judgment, Similar-case matching, and offence suggestions. |
+| **52** | [`case_events`](#public-case_events) | Dated events on a judgment's timeline, each linked to its document and page | **Stored:** Timeline extraction (`scripts/extract_timeline.py`). **Read:** The chat assistant's key events of a judgment. |
+| **53** | [`case_entities`](#public-case_entities) | A named thing a document mentions (for now: courts and tribunals), found automatically | **Stored:** Timeline extraction (`scripts/extract_timeline.py`). **Read:** Case search (courts named in a judgment). |
+| **54** | [`ingestion_runs`](#public-ingestion_runs) | One execution of an import, for provenance ("which run brought this record in?") | **Stored:** At the start and end of each judgment import run. **Read:** Provenance only (which run brought a record in). |
+| **55** | [`uploads`](#public-uploads) | A new case document uploaded to find similar historical cases | **Stored:** A user uploads a document in Similar-case search. **Read:** The user's uploads list and the similar-case search for that upload. |
+| **56** | [`upload_chunks`](#public-upload_chunks) | Passages of an uploaded document (text, pages, embedding) to find similar cases | **Stored:** When an upload is processed. **Read:** The similar-case search for that upload. |
+
+**Technical**
+
+| # | Table | What it stores | When it is stored & where it's read |
+|---:|---|---|---|
+| **57** | [`idempotency_keys`](#public-idempotency_keys) | First answer to a repeated create request, so a retry doesn't make a duplicate | **Stored:** When a create request carries a retry key and succeeds. **Read:** When the same request is sent again (no duplicate is made). |
+| **58** | [`alembic_version`](#public-alembic_version) | Migration marker: which version of the main database structure is applied | **Stored:** `alembic upgrade head` when the backend starts. **Read:** Alembic, to know which migrations are still to run. |
+
+**PostGIS system objects**
+
+| # | Table | What it stores | When it is stored & where it's read |
+|---:|---|---|---|
+| **59** | [`spatial_ref_sys`](#9-postgis-system-objects) (PostGIS) | Coordinate-system reference list from the PostGIS extension, not app data | **Stored:** Once, when the PostGIS extension was installed (about 8,500 standard coordinate systems). **Read:** PostGIS itself, when converting map coordinates (CDR location analysis). |
 
 Also: PostGIS views `geography_columns` and `geometry_columns`: map reference views from the PostGIS extension, not app data.
 
@@ -74,7 +128,7 @@ Count check (as pgAdmin shows it): **59 tables** (58 app tables + 1 PostGIS tabl
 
 ## Contents
 
-- [Quick reference: tables and what they store](#quick-reference-tables-and-what-they-store)
+- [Quick reference: tables, what they store, when it is stored and where it's read](#quick-reference-tables-what-they-store-when-it-is-stored-and-where-its-read)
 - [1. Overview](#1-overview)
 - [2. Tables at a glance](#2-tables-at-a-glance)
 - [3. Table details](#3-table-details)
@@ -112,6 +166,44 @@ The system of record of Knight Hawk: the organisation, police stations and peopl
 - **Hash chains.** The case history (`case_entries`) and the Case Management audit log (`audit_events`, actions `cm.*`) link each row to the one before with a SHA-256 hash, so a changed row breaks the chain and is detected.
 - **Files outside the database.** Evidence files and report PDFs are kept in the write-once evidence store (Docker volume `case-search_appdata`); these tables hold their SHA-256 and where they are kept.
 - **Embeddings.** `document_chunks`, `upload_chunks` and `object_chunks` store 384-number vectors (`vector(384)`, model `BAAI/bge-small-en-v1.5`) used by meaning-based search.
+
+### How the data flows
+
+The main path through this schema, from setup to an audited case. Each box names the tables involved; dotted arrows are records made automatically.
+
+```mermaid
+flowchart TD
+  ORG["Admin setup<br/>organizations, police_stations, officer_registry"] --> USR["Accounts<br/>users, user_stations, user_mfa"]
+  USR -->|"an officer creates a case"| CASE["Case<br/>case_families, case_official_references"]
+  CASE --> TEAM["Team and work<br/>case_members, investigation_tasks, comments, case_messages"]
+  CASE --> FOLD["Folders<br/>case_folders"]
+  FOLD --> NOTE["Notes<br/>artifacts, artifact_versions"]
+  FOLD --> EVID["Exhibits<br/>evidence_items, evidence_versions, evidence_objects"]
+  EVID --> CUST["Custody and checks<br/>chain_of_custody_events, evidence_integrity_checks"]
+  NOTE --> IDX["Case Intelligence index<br/>object_texts, object_pages, object_chunks"]
+  EVID --> IDX
+  IDX --> SRCH["Search inside the case, chat assistant"]
+  CASE --> REP["Signed PDF report<br/>report_exports"]
+  REP --> RCHK["Downloads and checks<br/>report_downloads, report_verifications"]
+  EXT["Outside systems<br/>integration_sources"] -->|"send findings"| IMP["integration_imports, integration_indicators"]
+  IMP --> CASE
+  CASE -.->|"every change"| HIST["Hash-chained history<br/>case_entries, case_status_events"]
+  USR -.->|"every action"| AUD["Audit log<br/>audit_events"]
+  AUD -.->|"worker, daily"| CP["audit_checkpoints, job_runs"]
+  CASE -.-> GOV["Governance<br/>legal_holds, retention_policies, retention_decisions"]
+```
+
+A separate part of the schema is the **Similar-case search library**. It doesn't belong to any investigation:
+
+```mermaid
+flowchart LR
+  RUN["Judgment import<br/>ingestion_runs"] --> LIB["Judgments<br/>cases, case_documents"]
+  LIB --> PROC["Processing<br/>document_pages, document_chunks"]
+  PROC --> EXTR["Extraction<br/>document_provisions, case_events, case_entities"]
+  PROC --> SS["Keyword, meaning-based and similar-case search"]
+  EXTR --> SS
+  UP["A user's document<br/>uploads, upload_chunks"] --> SS
+```
 
 ## 2. Tables at a glance
 
@@ -236,6 +328,11 @@ For each table: what it holds, its columns, and the rules the database enforces 
 
 A police organisation (tenant)
 
+**When it is stored & where it's read**
+
+- **Stored:** Created once by the database setup (migration 0007) as the default organisation. An admin can rename it, and can change its case-number prefix while it has no cases.
+- **Read:** When a case is created (the case number takes the prefix), when an account is created or someone registers, and on the admin organisation overview.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | uuid | no |  | PK |  |
@@ -261,6 +358,11 @@ A police organisation (tenant)
 *Table, 1 rows, 56 kB, 8 columns.*
 
 A police station of an organisation. Only its status fields can change.
+
+**When it is stored & where it's read**
+
+- **Stored:** An admin adds a station or edits its details.
+- **Read:** Station pickers when creating an account or registering, profile pages, station dashboards and officer views.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -295,6 +397,11 @@ A police station of an organisation. Only its status fields can change.
 *Table, 5 rows, 72 kB, 9 columns.*
 
 The list of real officers. Only its status fields can change.
+
+**When it is stored & where it's read**
+
+- **Stored:** An admin adds an officer to the registry.
+- **Read:** When someone registers themselves (they must match a listed officer), when a role changes, and on the People lists and profiles.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -334,6 +441,11 @@ Personal or sensitive columns: `full_name`.
 *Table, 7 rows, 128 kB, 22 columns.*
 
 All application accounts (username, name, password hash, role, clearance, organisation, station role, officer link, e-mail, phone, photo, lock state, last login).
+
+**When it is stored & where it's read**
+
+- **Stored:** A new account is created (by an admin, by self-registration, or by the `create_user` script). Logins, password, role and profile changes update it.
+- **Read:** On every signed-in request (who is calling, what they may do), and by the audit log, the CDR and IPDR session checks, profile photos and uploads.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -385,6 +497,11 @@ Personal or sensitive columns: `password_hash`, `must_change_password`, `email`,
 
 Which station a user may see (an Administrator several, a Supervisor or Investigator one; a Super Admin needs none). Only its status fields can change.
 
+**When it is stored & where it's read**
+
+- **Stored:** When an account is created, and when an admin changes a user's stations.
+- **Read:** Access checks ("my stations"), the colleague picker when building a case team, and the people and station dashboards.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | uuid | no |  | PK |  |
@@ -419,6 +536,11 @@ Which station a user may see (an Administrator several, a Supervisor or Investig
 
 A user's two-step verification (TOTP, phase CM-7)
 
+**When it is stored & where it's read**
+
+- **Stored:** When a user sets up two-step verification (start, confirm) or turns it off.
+- **Read:** At login, the second step checks the code against this secret; the account page shows whether it is on.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `user_id` | uuid | no |  | PK, FK → `users` |  |
@@ -439,6 +561,11 @@ Personal or sensitive columns: `secret_encrypted`.
 *Table, 26 rows, 64 kB, 10 columns.*
 
 A change to who may access a case, or to an account's role, stations or password. Append-only: rows are never edited or deleted.
+
+**When it is stored & where it's read**
+
+- **Stored:** Each time case access is given or used, or an account's role, stations or password changes (also by the `create_user` script).
+- **Read:** The case's Access history, for the team and for admins.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -477,6 +604,11 @@ A change to who may access a case, or to an account's role, stations or password
 
 Need-to-know access to one case above the user's clearance.
 
+**When it is stored & where it's read**
+
+- **Stored:** Only by the command-line script `scripts/grant_access.py`; there is no screen for it.
+- **Read:** Every access check, so a user can open that one case above their clearance.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | bigint | no | `identity (by default)` | PK |  |
@@ -505,6 +637,11 @@ Need-to-know access to one case above the user's clearance.
 *Table, 8 rows, 152 kB, 23 columns.*
 
 One investigation for its whole life. Only its status fields can change.
+
+**When it is stored & where it's read**
+
+- **Stored:** A user creates a new case; status, number and details change later through case actions.
+- **Read:** Case lists, case pages, dashboards, every access check, and when CDR or IPDR opens a case.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -564,6 +701,11 @@ Personal or sensitive columns: `reported_by_phone`, `reported_by_email`, `report
 
 A person's part in one case. Only its status fields can change.
 
+**When it is stored & where it's read**
+
+- **Stored:** The creator becomes lead when the case is created; the lead adds or removes officers or hands the lead role to someone else.
+- **Read:** Every access check (is this user on the team?), the case Team tab, case chat, dashboards, and notices for legal holds and imports.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | uuid | no |  | PK |  |
@@ -601,6 +743,11 @@ A person's part in one case. Only its status fields can change.
 
 A folder of a case. Append-only: rows are never edited or deleted.
 
+**When it is stored & where it's read**
+
+- **Stored:** The standard folders are created with the case; users add more; some actions create a folder when it is needed.
+- **Read:** Showing a case's files, adding or revising notes, adding evidence and withdrawing files.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | uuid | no |  | PK |  |
@@ -630,6 +777,12 @@ A folder of a case. Append-only: rows are never edited or deleted.
 *Table, 27 rows, 96 kB, 12 columns.*
 
 One entry of a case's history. Append-only: rows are never edited or deleted.
+
+**When it is stored & where it's read**
+
+- **Stored:** Automatically: one entry for every change to a case (created, notes, evidence, status, team...).
+- **Read:** The case History tab, dashboard and admin totals, and the chain check that detects a changed row.
+- **Automatic:** Append-only: database triggers refuse UPDATE and DELETE.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -670,6 +823,11 @@ One entry of a case's history. Append-only: rows are never edited or deleted.
 
 Every change of one of the four statuses. Append-only: rows are never edited or deleted.
 
+**When it is stored & where it's read**
+
+- **Stored:** When a case is created, when its status changes, and when an item is sealed.
+- **Read:** The case detail page, dashboards (date closed), and the retention review (how long since the case closed).
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | bigint | no | `identity (by default)` | PK |  |
@@ -701,6 +859,11 @@ Every change of one of the four statuses. Append-only: rows are never edited or 
 *Table, 5 rows, 40 kB, 9 columns.*
 
 An official reference (FIR, complaint, court case number). Append-only: rows are never edited or deleted.
+
+**When it is stored & where it's read**
+
+- **Stored:** When a case is created with references, or a user adds one later.
+- **Read:** Case summaries and labels, search by reference, the case timeline, and the case record the chat assistant reads.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -734,6 +897,11 @@ An official reference (FIR, complaint, court case number). Append-only: rows are
 
 A change of a case's number (KH-2026-0001 -> ...), made by whoever oversees the case. Append-only: rows are never edited or deleted.
 
+**When it is stored & where it's read**
+
+- **Stored:** When a case's number is changed.
+- **Read:** Case search (old numbers still match), the case detail page, and the check that a number is not reused.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | bigint | no | `identity (by default)` | PK |  |
@@ -766,6 +934,11 @@ A change of a case's number (KH-2026-0001 -> ...), made by whoever oversees the 
 *Table, 0 rows, 40 kB, 10 columns.*
 
 The index of case links (links.py). Append-only: rows are never edited or deleted.
+
+**When it is stored & where it's read**
+
+- **Stored:** A user links a case to another case or to a historical judgment.
+- **Read:** The case Links panel; imports from outside systems use it to find linked cases.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -810,6 +983,11 @@ The index of case links (links.py). Append-only: rows are never edited or delete
 
 A task on a case's board. Only its status fields can change.
 
+**When it is stored & where it's read**
+
+- **Stored:** A user creates a task on a case's board; status and assignee changes update it.
+- **Read:** The case task board, My tasks, task details, comments on tasks, dashboards and the admin overview.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | uuid | no |  | PK |  |
@@ -849,6 +1027,11 @@ A task on a case's board. Only its status fields can change.
 
 Every change of a task (created, status, assignee). Append-only: rows are never edited or deleted.
 
+**When it is stored & where it's read**
+
+- **Stored:** When a task is created, assigned to someone, or its status changes.
+- **Read:** The task's detail page (its history).
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | bigint | no | `identity (by default)` | PK |  |
@@ -879,6 +1062,11 @@ Every change of a task (created, status, assignee). Append-only: rows are never 
 *Table, 0 rows, 24 kB, 8 columns.*
 
 A comment on a case, an exhibit, a note or a task. Append-only: rows are never edited or deleted.
+
+**When it is stored & where it's read**
+
+- **Stored:** A user adds a comment.
+- **Read:** The comment list under the case, exhibit, note or task.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -913,6 +1101,11 @@ A comment on a case, an exhibit, a note or a task. Append-only: rows are never e
 
 A notice for one user. Only its status fields can change.
 
+**When it is stored & where it's read**
+
+- **Stored:** When something concerns a user (added to a team, task assigned, chat message, legal hold, a CDR evidence mismatch); marked read when opened.
+- **Read:** The notification bell and list, and the live update stream.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | bigint | no | `identity (by default)` | PK |  |
@@ -942,6 +1135,11 @@ A notice for one user. Only its status fields can change.
 *Table, 2 rows, 64 kB, 6 columns.*
 
 A message between people on a case's team: to the whole team (recipient empty) or privately to one member.
+
+**When it is stored & where it's read**
+
+- **Stored:** A team member sends a message in the case chat.
+- **Read:** The case chat: conversations and their messages.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -976,6 +1174,11 @@ A message between people on a case's team: to the whole team (recipient empty) o
 
 How far one person has read one conversation of one case ("group" or the other person's id)
 
+**When it is stored & where it's read**
+
+- **Stored:** When a user opens a case conversation (marks it read).
+- **Read:** Unread message counts.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | uuid | no |  | PK |  |
@@ -1001,6 +1204,11 @@ How far one person has read one conversation of one case ("group" or the other p
 *Table, 18 rows, 80 kB, 16 columns.*
 
 A note, analysis, summary… as a whole, in one folder of the case; its content is in its versions. Only its status fields can change.
+
+**When it is stored & where it's read**
+
+- **Stored:** A user writes a new note, analysis or summary in a case folder.
+- **Read:** The case files list, revising and sealing notes, case reports, and access checks for hidden items.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -1049,6 +1257,12 @@ A note, analysis, summary… as a whole, in one folder of the case; its content 
 
 One version of an artifact. Append-only: rows are never edited or deleted.
 
+**When it is stored & where it's read**
+
+- **Stored:** Every save or revision of a note adds one version.
+- **Read:** Showing a note and its history, case reports, and descriptions of imported findings.
+- **Automatic:** Append-only: database triggers refuse UPDATE and DELETE.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | uuid | no |  | PK |  |
@@ -1083,6 +1297,11 @@ One version of an artifact. Append-only: rows are never edited or deleted.
 *Table, 1 rows, 80 kB, 24 columns.*
 
 An original exhibit, in one folder of the case. Only its status fields can change.
+
+**When it is stored & where it's read**
+
+- **Stored:** A user uploads an exhibit into a case folder.
+- **Read:** Case files, exhibit pages, access checks, integrity reports and case reports.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -1140,6 +1359,11 @@ An original exhibit, in one folder of the case. Only its status fields can chang
 
 The original version of an exhibit: exactly one per item. Append-only: rows are never edited or deleted.
 
+**When it is stored & where it's read**
+
+- **Stored:** Once, when the exhibit is added (the original version).
+- **Read:** Exhibit pages, integrity reports, case report previews, the admin overview and `scripts/verify_evidence.py`.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | uuid | no |  | PK |  |
@@ -1179,6 +1403,11 @@ The original version of an exhibit: exactly one per item. Append-only: rows are 
 
 The bytes of a file, stored once per SHA-256 in the write-once evidence store (storage.py). Append-only: rows are never edited or deleted.
 
+**When it is stored & where it's read**
+
+- **Stored:** When an exhibit is added and its file is stored in the write-once store.
+- **Read:** Downloads and integrity checks, the daily sweep, and Case Intelligence indexing of the file.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `sha256` | character varying(64) | no |  | PK |  |
@@ -1198,6 +1427,11 @@ The bytes of a file, stored once per SHA-256 in the write-once evidence store (s
 *Table, 0 rows, 24 kB, 8 columns.*
 
 Where an exhibit came from in another system (provenance). Append-only: rows are never edited or deleted.
+
+**When it is stored & where it's read**
+
+- **Stored:** When an exhibit is added with a source in another system.
+- **Read:** The exhibit's detail page (where it came from).
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -1229,6 +1463,11 @@ Where an exhibit came from in another system (provenance). Append-only: rows are
 *Table, 8 rows, 56 kB, 8 columns.*
 
 A re-computation of a stored file's SHA-256. Append-only: rows are never edited or deleted.
+
+**When it is stored & where it's read**
+
+- **Stored:** The worker's daily evidence sweep, or a user asking to verify an exhibit.
+- **Read:** Exhibit pages (last check), integrity reports, and accepting a custody hand-over (is the file intact?).
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -1264,6 +1503,12 @@ A re-computation of a stored file's SHA-256. Append-only: rows are never edited 
 *Table, 2 rows, 64 kB, 19 columns.*
 
 One event in an exhibit's chain of custody. Append-only: rows are never edited or deleted.
+
+**When it is stored & where it's read**
+
+- **Stored:** When an exhibit is added, handed over, accepted, declined, or opened or downloaded.
+- **Read:** The exhibit's custody chain and current holder, evidence views and downloads.
+- **Automatic:** Append-only: corrections are new events.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -1314,6 +1559,11 @@ One event in an exhibit's chain of custody. Append-only: rows are never edited o
 
 A PDF report generated for a case as of one history entry: the file's SHA-256 and where it is kept. Append-only: rows are never edited or deleted.
 
+**When it is stored & where it's read**
+
+- **Stored:** A user generates a signed PDF report for a case.
+- **Read:** The case's report list, download links, and "Check a report file".
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | uuid | no |  | PK |  |
@@ -1362,6 +1612,11 @@ A PDF report generated for a case as of one history entry: the file's SHA-256 an
 
 A check of a report file against its recorded hash: the stored copy, or a copy someone submitted. Append-only: rows are never edited or deleted.
 
+**When it is stored & where it's read**
+
+- **Stored:** When someone checks a stored report, or uploads a copy in "Check a report file".
+- **Read:** The report's check history and report pages.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | bigint | no | `identity (by default)` | PK |  |
@@ -1394,6 +1649,11 @@ A check of a report file against its recorded hash: the stored copy, or a copy s
 
 A report file handed out through a one-time link: the export log. Append-only: rows are never edited or deleted.
 
+**When it is stored & where it's read**
+
+- **Stored:** When a one-time download link for a report is used.
+- **Read:** The report's history (who downloaded it, when).
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | bigint | no | `identity (by default)` | PK |  |
@@ -1424,6 +1684,12 @@ A report file handed out through a one-time link: the export log. Append-only: r
 *Table, 4,141 rows, 1.8 MB, 13 columns.*
 
 Who did what, when.
+
+**When it is stored & where it's read**
+
+- **Stored:** Logins, searches, case actions and admin actions in the main application.
+- **Read:** The admin audit log, a case's admin audit, the governance overview and audit checkpoints.
+- **Automatic:** The retention job can delete expired entries that are not case history, only when `AUDIT_RETENTION_DAYS` is set.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -1467,6 +1733,11 @@ Personal or sensitive columns: `client_ip`.
 
 A signed record of the audit chain at one point, also kept as a file in the write-once store. Append-only: rows are never edited or deleted.
 
+**When it is stored & where it's read**
+
+- **Stored:** The worker's scheduled job (or an admin running it by hand) creates a checkpoint.
+- **Read:** The governance page and the audit verification.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | bigint | no | `identity (by default)` | PK |  |
@@ -1503,6 +1774,11 @@ Personal or sensitive columns: `signature`.
 
 One run of a scheduled job of the worker (scripts/worker.py), or of the same check started by hand. Append-only: rows are never edited or deleted.
 
+**When it is stored & where it's read**
+
+- **Stored:** Each time the worker runs a scheduled job (checkpoints, chain and evidence checks).
+- **Read:** The governance page, the worker (what is due) and `scripts/readiness_check.py`.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | bigint | no | `identity (by default)` | PK |  |
@@ -1532,6 +1808,11 @@ One run of a scheduled job of the worker (scripts/worker.py), or of the same che
 *Table, 0 rows, 24 kB, 10 columns.*
 
 A legal hold on a case: while it is active, the case can't be archived and no retention decision can be approved. Only its status fields can change.
+
+**When it is stored & where it's read**
+
+- **Stored:** An admin places or releases a legal hold on a case.
+- **Read:** Case pages, the governance page, and the retention review (a held case is skipped).
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -1568,6 +1849,11 @@ A legal hold on a case: while it is active, the case can't be archived and no re
 
 How long closed cases are kept before their retention is reviewed. Only its status fields can change.
 
+**When it is stored & where it's read**
+
+- **Stored:** An admin creates or retires a policy.
+- **Read:** The retention review that proposes decisions for closed cases.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | uuid | no |  | PK |  |
@@ -1603,6 +1889,11 @@ How long closed cases are kept before their retention is reviewed. Only its stat
 *Table, 0 rows, 24 kB, 14 columns.*
 
 A formal retention decision about one case: proposed by one person, decided by another (two-person rule). Only its status fields can change.
+
+**When it is stored & where it's read**
+
+- **Stored:** When a retention decision is proposed, decided or withdrawn.
+- **Read:** The governance and retention pages.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -1646,6 +1937,11 @@ A formal retention decision about one case: proposed by one person, decided by a
 *Table, 1 rows, 64 kB, 17 columns.*
 
 An outside system allowed to add findings to cases (Log Analyzer, CDR/IPDR, OSINT, alerts…), with its access policy. Only its status fields can change.
+
+**When it is stored & where it's read**
+
+- **Stored:** An admin registers a source, rotates its key, or enables or disables it.
+- **Read:** Every request from that system (key and policy check), and the sources list.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -1693,6 +1989,11 @@ An outside system allowed to add findings to cases (Log Analyzer, CDR/IPDR, OSIN
 
 A change to an integration source: registered, disabled, enabled, key rotated. Append-only: rows are never edited or deleted.
 
+**When it is stored & where it's read**
+
+- **Stored:** When a source is registered, enabled, disabled or its key rotated.
+- **Read:** The integration sources list.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | bigint | no | `identity (by default)` | PK |  |
@@ -1723,6 +2024,11 @@ A change to an integration source: registered, disabled, enabled, key rotated. A
 *Table, 0 rows, 56 kB, 17 columns.*
 
 One finding received from an outside system and added to a case: its provenance. Append-only: rows are never edited or deleted.
+
+**When it is stored & where it's read**
+
+- **Stored:** When an outside system sends findings that are added to a case.
+- **Read:** Import details, the case timeline, case reports, and the sources list.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -1774,6 +2080,11 @@ One finding received from an outside system and added to a case: its provenance.
 
 An identifier named by an imported finding (IP, domain, phone, IMEI, IMSI…), to match it across cases. Append-only: rows are never edited or deleted.
 
+**When it is stored & where it's read**
+
+- **Stored:** With each import, one row per identifier in the findings.
+- **Read:** "Other cases" matching: which cases share the same identifier.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | bigint | no | `identity (by default)` | PK |  |
@@ -1809,6 +2120,11 @@ An identifier named by an imported finding (IP, domain, phone, IMEI, IMSI…), t
 
 The text of one content, read once (Case Intelligence's index). Append-only: rows are never edited or deleted.
 
+**When it is stored & where it's read**
+
+- **Stored:** When Case Intelligence indexes a new note or exhibit (in the background).
+- **Read:** Re-indexing and the text shown by search inside a case.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `source_kind` | character varying(16) | no |  | PK |  |
@@ -1840,6 +2156,11 @@ The text of one content, read once (Case Intelligence's index). Append-only: row
 
 The cleaned text of one page (timelines and citations read it). Append-only: rows are never edited or deleted.
 
+**When it is stored & where it's read**
+
+- **Stored:** When Case Intelligence indexes a file.
+- **Read:** The case timeline.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | bigint | no | `identity (by default)` | PK |  |
@@ -1869,6 +2190,11 @@ The cleaned text of one page (timelines and citations read it). Append-only: row
 *Table, 12 rows, 224 kB, 11 columns.*
 
 A passage, the unit of search inside a case. Only its status fields can change.
+
+**When it is stored & where it's read**
+
+- **Stored:** When Case Intelligence indexes a file, and when missing embeddings are filled in.
+- **Read:** Search inside a case, the case chat assistant, and similar investigations.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -1901,6 +2227,11 @@ A passage, the unit of search inside a case. Only its status fields can change.
 *Table, 100 rows, 272 kB, 27 columns.*
 
 The historical case library searched by Similar-case search: Indian Supreme Court judgments (see docs/DATASET.md) with title, category, court, status, summary, outcome, dates, parties, officials and the search vector. Imported, not created by investigators.
+
+**When it is stored & where it's read**
+
+- **Stored:** The judgment import (ingestion scripts); marked as indexed after embedding.
+- **Read:** Case search lists and filters, Similar-case results, links to judgments, and offence suggestions.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -1955,6 +2286,11 @@ The historical case library searched by Similar-case search: Indian Supreme Cour
 
 A source file belonging to a case (e.g. a judgment PDF)
 
+**When it is stored & where it's read**
+
+- **Stored:** The judgment import.
+- **Read:** Document processing, provision and timeline extraction, and the labels review script.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | uuid | no |  | PK |  |
@@ -1993,6 +2329,11 @@ A source file belonging to a case (e.g. a judgment PDF)
 
 Cleaned text of one page, kept so pages can be shown and cited without re-reading the file.
 
+**When it is stored & where it's read**
+
+- **Stored:** When a judgment document is processed.
+- **Read:** Provision and timeline extraction, and showing pages.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | bigint | no | `identity (by default)` | PK |  |
@@ -2018,6 +2359,11 @@ Cleaned text of one page, kept so pages can be shown and cited without re-readin
 *Table, 1,240 rows, 13.2 MB, 12 columns.*
 
 A passage of document text: the unit that keyword and semantic search work on.
+
+**When it is stored & where it's read**
+
+- **Stored:** When a judgment is processed; embeddings are added afterwards.
+- **Read:** Keyword search, meaning-based search, Similar-case search, "explain", and the chat assistant.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -2055,6 +2401,11 @@ A passage of document text: the unit that keyword and semantic search work on.
 
 A statutory provision cited in a document, found automatically (see app/explain/provisions.py)
 
+**When it is stored & where it's read**
+
+- **Stored:** Provision extraction (`scripts/extract_provisions.py`).
+- **Read:** Citations shown for a judgment, Similar-case matching, and offence suggestions.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | bigint | no | `identity (by default)` | PK |  |
@@ -2088,6 +2439,11 @@ A statutory provision cited in a document, found automatically (see app/explain/
 
 One entry on a case timeline, always linked back to where it came from.
 
+**When it is stored & where it's read**
+
+- **Stored:** Timeline extraction (`scripts/extract_timeline.py`).
+- **Read:** The chat assistant's key events of a judgment.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | bigint | no | `identity (by default)` | PK |  |
@@ -2120,6 +2476,11 @@ One entry on a case timeline, always linked back to where it came from.
 
 A named thing a document mentions (for now: courts and tribunals), found automatically.
 
+**When it is stored & where it's read**
+
+- **Stored:** Timeline extraction (`scripts/extract_timeline.py`).
+- **Read:** Case search (courts named in a judgment).
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | bigint | no | `identity (by default)` | PK |  |
@@ -2149,6 +2510,11 @@ A named thing a document mentions (for now: courts and tribunals), found automat
 
 One execution of an import, for provenance ("which run brought this record in?")
 
+**When it is stored & where it's read**
+
+- **Stored:** At the start and end of each judgment import run.
+- **Read:** Provenance only (which run brought a record in).
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | uuid | no |  | PK |  |
@@ -2171,6 +2537,12 @@ One execution of an import, for provenance ("which run brought this record in?")
 *Table, 0 rows, 24 kB, 11 columns.*
 
 A new case document uploaded to find similar historical cases.
+
+**When it is stored & where it's read**
+
+- **Stored:** A user uploads a document in Similar-case search.
+- **Read:** The user's uploads list and the similar-case search for that upload.
+- **Automatic:** The retention job deletes uploads older than `UPLOAD_RETENTION_DAYS`, with their passages.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -2196,6 +2568,11 @@ A new case document uploaded to find similar historical cases.
 *Table, 0 rows, 32 kB, 9 columns.*
 
 Passages of an uploaded document (page range, text, word count, embedding) used to find similar historical cases. Empty: no upload pending.
+
+**When it is stored & where it's read**
+
+- **Stored:** When an upload is processed.
+- **Read:** The similar-case search for that upload.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -2225,6 +2602,11 @@ Passages of an uploaded document (page range, text, word count, embedding) used 
 *Table, 15 rows, 80 kB, 8 columns.*
 
 The first answer to a create request sent with an Idempotency-Key, so a repeat returns it instead of a duplicate. Append-only: rows are never edited or deleted.
+
+**When it is stored & where it's read**
+
+- **Stored:** When a create request carries a retry key and succeeds.
+- **Read:** When the same request is sent again (no duplicate is made).
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -2256,6 +2638,11 @@ The first answer to a create request sent with an Idempotency-Key, so a repeat r
 *Table, 1 rows, 24 kB, 1 columns.*
 
 Alembic marker: which revision of the main migration chain (`backend/alembic`) is applied.
+
+**When it is stored & where it's read**
+
+- **Stored:** `alembic upgrade head` when the backend starts.
+- **Read:** Alembic, to know which migrations are still to run.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|

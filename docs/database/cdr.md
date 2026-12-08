@@ -2,48 +2,77 @@
 
 Database `pramod-test-2` (PostgreSQL 14.24) on the shared Azure server, read on **2026-12-07 07:03 UTC**. Row counts and sizes are a snapshot: they change as people work. Structure (tables, columns, keys, indexes, triggers) is read from the database itself. No data values are shown in this file, only names, types and counts.
 
-Other schemas of the same database: [`public`](public.md), [`ipdr`](ipdr.md).
+Other schemas of the same database: [`public`](public.md), [`ipdr`](ipdr.md). New here? Start with [README.md](README.md): how the three schemas connect, where to look, and a glossary of terms.
 
-## Quick reference: tables and what they store
+## Quick reference: tables, what they store, when it is stored and where it's read
 
-One line per table: **table name: the data it stores**. Click a name for its full details.
+One row per table, grouped by area: what it stores, **when it is stored** (the action that saves the data) and **where it's read** (the screens, checks and features that use it). Click a name for its full details. New to these terms? See the glossary in [README.md](README.md#glossary).
 
-1. [`import_batches`](#cdr-import_batches): CDR import runs: case, status, operator, timezone, date range, row counts
-2. [`source_files`](#cdr-source_files): Uploaded CDR files: name, format, size, SHA-256, storage key, status, row counts
-3. [`evidence_blob`](#cdr-evidence_blob): Copies of uploaded CDR files kept inside the database, so evidence survives a lost disk
-4. [`evidence_blob_chunk`](#cdr-evidence_blob_chunk): The binary chunks of each `evidence_blob` (storage key, sequence number, data)
-5. [`evidence_withdrawal`](#cdr-evidence_withdrawal): Source files withdrawn from a case (reason, who, when); the file itself is kept
-6. [`validation_errors`](#cdr-validation_errors): Row-level problems found while importing CDR records (row, field, error, severity)
-7. [`duplicate_detections`](#cdr-duplicate_detections): Duplicates found during imports (file or record) and what was done about them
-8. [`record_identities`](#cdr-record_identities): Fingerprint of each stored record per case, to recognise re-uploaded duplicates
-9. [`cdr_records`](#cdr-cdr_records): The call records: one row per call, SMS or data event (parties, time, IMEI, IMSI, tower)
-10. [`cdr_records_v1`](#cdr-cdr_records_v1) (view): Stable contract view of cdr_records that the analysis code reads
-11. [`source_files_v1`](#cdr-source_files_v1) (view): Stable contract view of source_files (evidence id, SHA-256, status)
-12. [`custody_events_v1`](#cdr-custody_events_v1) (view): The stable, versioned contract view over `custody_events` (public details only)
-13. [`custody_events`](#cdr-custody_events): Hash-linked chain of custody of each uploaded file (received, hashed, parsed...)
-14. [`analysis_custody_events`](#cdr-analysis_custody_events): Hash-linked chain of every analysis action on a case (search, graph, report...)
-15. [`audit_events`](#cdr-audit_events): Who did what, when
-16. [`number_label_events`](#cdr-number_label_events): Labels given to phone numbers in a case (e.g. suspect, victim), with note and author
-17. [`analyst_note`](#cdr-analyst_note): A free-text note an analyst attached to a location finding
-18. [`case_registry`](#cdr-case_registry): Case ids known to the CDR module (empty: cases come from the main application)
-19. [`case_access`](#cdr-case_access): CDR users granted access to a case (empty: access follows the main case teams)
-20. [`cell_tower_version`](#cdr-cell_tower_version): Cell tower master data by version: identity, location, address, verification
-21. [`cell_tower_verification_log`](#cdr-cell_tower_verification_log): Every change of a tower version's verification status (old, new, note, who)
-22. [`tower_import_batch`](#cdr-tower_import_batch): Tower master-data imports: file, operator, effective date, status, row counts
-23. [`tower_import_error`](#cdr-tower_import_error): Row-level problems found in tower imports (row, field, error, severity)
-24. [`location_finding`](#cdr-location_finding): Saved location-analysis results (type, parameters, result) with review status
-25. [`summary_final`](#cdr-summary_final): Finalised, signed-off location summaries: snapshot, SHA-256, who finalised it
-26. [`d3_file_object`](#cdr-d3_file_object): Index of the location module's encrypted files (reports, tower CSVs): hashes, path
-27. [`d3_event_outbox`](#cdr-d3_event_outbox): Location-module events waiting to be delivered to other systems, once and in order
-28. [`d3_outbox_delivery_log`](#cdr-d3_outbox_delivery_log): Delivery history of outbox events
-29. [`alembic_version_import`](#cdr-alembic_version_import): Migration marker: which version of the CDR import structure is applied
-30. [`alembic_version_location`](#cdr-alembic_version_location): Migration marker: which version of the CDR location structure is applied
+**Import of CDR files**
+
+| # | Table | What it stores | When it is stored & where it's read |
+|---:|---|---|---|
+| **1** | [`import_batches`](#cdr-import_batches) | CDR import runs: case, status, operator, timezone, date range, row counts | **Stored:** A CDR file upload starts a batch; the import updates its status and counts. **Read:** The Imports list, import details and the operator filter. |
+| **2** | [`source_files`](#cdr-source_files) | Uploaded CDR files: name, format, size, SHA-256, storage key, status, row counts | **Stored:** When a CDR file is uploaded and stored. **Read:** Imports, record details, error exports, evidence checks and duplicate-file detection. |
+| **3** | [`evidence_blob`](#cdr-evidence_blob) | Copies of uploaded CDR files kept inside the database, so evidence survives a lost disk | **Stored:** When an uploaded file is mirrored into the database. **Read:** Restoring a lost file. |
+| **4** | [`evidence_blob_chunk`](#cdr-evidence_blob_chunk) | The binary chunks of each `evidence_blob` (storage key, sequence number, data) | **Stored:** Together with `evidence_blob`. **Read:** Restoring a lost file. |
+| **5** | [`evidence_withdrawal`](#cdr-evidence_withdrawal) | Source files withdrawn from a case (reason, who, when); the file itself is kept | **Stored:** When a user withdraws a file from a case. **Read:** Every analysis, to leave withdrawn files out. |
+| **6** | [`validation_errors`](#cdr-validation_errors) | Row-level problems found while importing CDR records (row, field, error, severity) | **Stored:** During an import, for every row with a problem. **Read:** The import's error list, error summary, error export and record details. |
+| **7** | [`duplicate_detections`](#cdr-duplicate_detections) | Duplicates found during imports (file or record) and what was done about them | **Stored:** During an import, when a file or record was already loaded. **Read:** The import's duplicates list. |
+| **8** | [`record_identities`](#cdr-record_identities) | Fingerprint of each stored record per case, to recognise re-uploaded duplicates | **Stored:** During an import, one fingerprint per stored record. **Read:** The duplicate check of later imports in the same case. |
+
+**The call records and their contract views**
+
+| # | Table | What it stores | When it is stored & where it's read |
+|---:|---|---|---|
+| **9** | [`cdr_records`](#cdr-cdr_records) | The call records: one row per call, SMS or data event (parties, time, IMEI, IMSI, tower) | **Stored:** During an import, one row per call, SMS or data event. **Read:** Record lists, record details, CDR search and analytics, and location analysis. |
+| **10** | [`cdr_records_v1`](#cdr-cdr_records_v1) (view) | Stable contract view of cdr_records that the analysis code reads | **Stored:** Never: a view holds no rows; it shows `cdr_records` live. **Read:** Only by an optional CDR adapter, switched off by default; normally unused. |
+| **11** | [`source_files_v1`](#cdr-source_files_v1) (view) | Stable contract view of source_files (evidence id, SHA-256, status) | **Stored:** Never: a view holds no rows; it shows `source_files` live. **Read:** Only by an optional CDR custody reader, switched off by default; normally unused. |
+| **12** | [`custody_events_v1`](#cdr-custody_events_v1) (view) | The stable, versioned contract view over `custody_events` (public details only) | **Stored:** Never: a view holds no rows; it shows `custody_events` live. **Read:** Only by an optional CDR custody reader, switched off by default; normally unused. |
+
+**Chain of custody and audit**
+
+| # | Table | What it stores | When it is stored & where it's read |
+|---:|---|---|---|
+| **13** | [`custody_events`](#cdr-custody_events) | Hash-linked chain of custody of each uploaded file (received, hashed, parsed...) | **Stored:** During upload and import, and by integrity checks. **Read:** The file's evidence view and the chain verification. |
+| **14** | [`analysis_custody_events`](#cdr-analysis_custody_events) | Hash-linked chain of every analysis action on a case (search, graph, report...) | **Stored:** When an analyst runs a CDR analysis action. **Read:** The case's analysis custody view, and the custody summary in CDR analysis reports. |
+| **15** | [`audit_events`](#cdr-audit_events) | Who did what, when | **Stored:** Every logged CDR action, including `report.export` with the PDF's SHA-256. **Read:** CDR audit lists, per-case action counts, and "Check a report file" (CDR analysis reports). |
+
+**Analyst work**
+
+| # | Table | What it stores | When it is stored & where it's read |
+|---:|---|---|---|
+| **16** | [`number_label_events`](#cdr-number_label_events) | Labels given to phone numbers in a case (e.g. suspect, victim), with note and author | **Stored:** When an analyst sets or changes a number's label. **Read:** Current labels in the analysis screens, and label history. |
+| **17** | [`analyst_note`](#cdr-analyst_note) | A free-text note an analyst attached to a location finding | **Stored:** Not by the current code (no screen saves to it yet). **Read:** Not by the current code. |
+| **18** | [`case_registry`](#cdr-case_registry) | Case ids known to the CDR module (empty: cases come from the main application) | **Stored:** `POST /api/cdr/cases` only. In the merged app cases come from the main application. **Read:** Nothing reads it. |
+| **19** | [`case_access`](#cdr-case_access) | CDR users granted access to a case (empty: access follows the main case teams) | **Stored:** With `case_registry`, by `POST /api/cdr/cases`. **Read:** The CDR access check, which adds any granted cases. |
+
+**Location analysis and towers**
+
+| # | Table | What it stores | When it is stored & where it's read |
+|---:|---|---|---|
+| **20** | [`cell_tower_version`](#cdr-cell_tower_version) | Cell tower master data by version: identity, location, address, verification | **Stored:** Tower imports (new versions), closing old versions, and verification. **Read:** Location analysis (matching a call's cell to a tower), towers in an area, and the tower register. |
+| **21** | [`cell_tower_verification_log`](#cdr-cell_tower_verification_log) | Every change of a tower version's verification status (old, new, note, who) | **Stored:** By a database trigger, whenever a tower version's verification changes. **Read:** The tower's verification history. |
+| **22** | [`tower_import_batch`](#cdr-tower_import_batch) | Tower master-data imports: file, operator, effective date, status, row counts | **Stored:** When a tower file is submitted and while it is processed. **Read:** Import status and results, duplicate-file checks, and tower source verification. |
+| **23** | [`tower_import_error`](#cdr-tower_import_error) | Row-level problems found in tower imports (row, field, error, severity) | **Stored:** During a tower import, for every row with a problem. **Read:** The tower import's error list. |
+| **24** | [`location_finding`](#cdr-location_finding) | Saved location-analysis results (type, parameters, result) with review status | **Stored:** Not by the current code (no screen saves location findings yet). **Read:** Not by the current code. |
+| **25** | [`summary_final`](#cdr-summary_final) | Finalised, signed-off location summaries: snapshot, SHA-256, who finalised it | **Stored:** Not by the current code (no screen finalises location summaries yet). **Read:** Not by the current code. |
+| **26** | [`d3_file_object`](#cdr-d3_file_object) | Index of the location module's encrypted files (reports, tower CSVs): hashes, path | **Stored:** When the location module stores a file (report or tower CSV). **Read:** Report lists and downloads, file verification, and "Check a report file" (CDR location reports). |
+| **27** | [`d3_event_outbox`](#cdr-d3_event_outbox) | Location-module events waiting to be delivered to other systems, once and in order | **Stored:** When the location module records an event; delivery and reconciliation update its state. **Read:** Delivery, reconciliation, evidence history views and outbox metrics. |
+| **28** | [`d3_outbox_delivery_log`](#cdr-d3_outbox_delivery_log) | Delivery history of outbox events | **Stored:** On each delivery attempt. **Read:** Reconciliation (delivery receipts). |
+
+**Technical**
+
+| # | Table | What it stores | When it is stored & where it's read |
+|---:|---|---|---|
+| **29** | [`alembic_version_import`](#cdr-alembic_version_import) | Migration marker: which version of the CDR import structure is applied | **Stored:** CDR import migrations (`backend/cdr_alembic/import`). **Read:** Alembic, to know which migrations are still to run. |
+| **30** | [`alembic_version_location`](#cdr-alembic_version_location) | Migration marker: which version of the CDR location structure is applied | **Stored:** CDR location migrations (`backend/cdr_alembic/location`). **Read:** Alembic, to know which migrations are still to run. |
 
 Count check (as pgAdmin shows it): **27 tables** and **3 views** (the entries marked "(view)" above), 30 in all.
 
 ## Contents
 
-- [Quick reference: tables and what they store](#quick-reference-tables-and-what-they-store)
+- [Quick reference: tables, what they store, when it is stored and where it's read](#quick-reference-tables-what-they-store-when-it-is-stored-and-where-its-read)
 - [1. Overview](#1-overview)
 - [2. Tables at a glance](#2-tables-at-a-glance)
 - [3. Table details](#3-table-details)
@@ -78,6 +107,30 @@ Everything CDR Analysis keeps: the CDR files received for a case and their impor
 - **Hash chains.** File custody (`custody_events`) and analysis custody (`analysis_custody_events`) link each event to the one before with a hash.
 - **Files outside the database.** Location reports and tower CSVs are stored encrypted in `data/cdr/d3-store`; `d3_file_object` holds their hashes and paths. The schema is also prepared at start by `backend/app/cdr/provisioning/provision.py`.
 - **Contract views.** `cdr_records_v1`, `source_files_v1` and `custody_events_v1` are the stable, versioned way other parts read CDR data.
+
+### How the data flows
+
+The main path through this schema: CDR files come in, become call records, are analysed, and every step is recorded. The tower and location part runs alongside. Dotted arrows are records made automatically.
+
+```mermaid
+flowchart TD
+  UPL["An analyst uploads CDR files to a case"] --> BAT["Import<br/>import_batches, source_files"]
+  BAT -.-> SAFE["Evidence copy and custody<br/>evidence_blob, evidence_blob_chunk, custody_events"]
+  BAT --> REC["Call records<br/>cdr_records"]
+  BAT --> BAD["Problems found<br/>validation_errors, duplicate_detections, record_identities"]
+  REC --> ANA["Analysis: search, graphs, number labels<br/>number_label_events"]
+  ANA -.->|"every action"| LOG["analysis_custody_events, audit_events"]
+  ANA --> RPT["CDR analysis report<br/>audit_events: report.export"]
+  WD["A file is withdrawn<br/>evidence_withdrawal"] -.-> ANA
+  TWR["Tower master-data file"] --> TIMP["tower_import_batch, tower_import_error"]
+  TIMP --> TV["Towers<br/>cell_tower_version, cell_tower_verification_log"]
+  REC --> LOC["Location analysis"]
+  TV --> LOC
+  LOC --> FILES["Encrypted location reports<br/>d3_file_object"]
+  FILES -.-> OUT["Events to other systems<br/>d3_event_outbox, d3_outbox_delivery_log"]
+```
+
+Not on this path: the contract views (`cdr_records_v1`, `source_files_v1`, `custody_events_v1`) are off by default, and `analyst_note`, `location_finding` and `summary_final` are not used by the current code. Cases and access come from the main application (`public`), so `case_registry` and `case_access` are normally empty.
 
 ## 2. Tables at a glance
 
@@ -154,6 +207,11 @@ For each table: what it holds, its columns, and the rules the database enforces 
 
 One CDR import run: case, status, file and row counts (accepted, rejected, duplicate), operator, timezone, date range, who and when.
 
+**When it is stored & where it's read**
+
+- **Stored:** A CDR file upload starts a batch; the import updates its status and counts.
+- **Read:** The Imports list, import details and the operator filter.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | uuid | no | `gen_random_uuid()` | PK, UQ |  |
@@ -199,6 +257,11 @@ One CDR import run: case, status, file and row counts (accepted, rejected, dupli
 *Table, 9 rows, 176 kB, 25 columns.*
 
 Each uploaded CDR file: name, format, media type, size, SHA-256, storage key, who received it and when, status, parse options, and row counts.
+
+**When it is stored & where it's read**
+
+- **Stored:** When a CDR file is uploaded and stored.
+- **Read:** Imports, record details, error exports, evidence checks and duplicate-file detection.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -264,6 +327,11 @@ Each uploaded CDR file: name, format, media type, size, SHA-256, storage key, wh
 
 Copies of uploaded CDR source files kept inside the database (storage key, SHA-256, size, number of chunks), so evidence survives a lost disk.
 
+**When it is stored & where it's read**
+
+- **Stored:** When an uploaded file is mirrored into the database.
+- **Read:** Restoring a lost file.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `storage_key` | text | no |  | PK |  |
@@ -288,6 +356,11 @@ Copies of uploaded CDR source files kept inside the database (storage key, SHA-2
 
 The binary chunks of each `evidence_blob` (storage key, sequence number, data).
 
+**When it is stored & where it's read**
+
+- **Stored:** Together with `evidence_blob`.
+- **Read:** Restoring a lost file.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `storage_key` | text | no |  | PK |  |
@@ -308,6 +381,11 @@ The binary chunks of each `evidence_blob` (storage key, sequence number, data).
 *Table, 0 rows, 32 kB, 5 columns.*
 
 A source file withdrawn from a case (reason, who, when). The file is kept; its records are no longer used.
+
+**When it is stored & where it's read**
+
+- **Stored:** When a user withdraws a file from a case.
+- **Read:** Every analysis, to leave withdrawn files out.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -331,6 +409,11 @@ A source file withdrawn from a case (reason, who, when). The file is kept; its r
 *Table, 15 rows, 80 kB, 13 columns.*
 
 A row-level problem found while importing CDR records (row, field, source value, error code, severity, message).
+
+**When it is stored & where it's read**
+
+- **Stored:** During an import, for every row with a problem.
+- **Read:** The import's error list, error summary, error export and record details.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -368,6 +451,11 @@ A row-level problem found while importing CDR records (row, field, source value,
 *Table, 52 rows, 128 kB, 13 columns.*
 
 Each duplicate found during an import (duplicate file, or duplicate record within or across files) and what was done about it.
+
+**When it is stored & where it's read**
+
+- **Stored:** During an import, when a file or record was already loaded.
+- **Read:** The import's duplicates list.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -413,6 +501,11 @@ Each duplicate found during an import (duplicate file, or duplicate record withi
 
 Identity of each stored record per case (its fingerprint) so a re-uploaded record is recognised as a duplicate.
 
+**When it is stored & where it's read**
+
+- **Stored:** During an import, one fingerprint per stored record.
+- **Read:** The duplicate check of later imports in the same case.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `case_id` | text | no |  | PK |  |
@@ -437,6 +530,11 @@ Identity of each stored record per case (its fingerprint) so a re-uploaded recor
 *Table, 279 rows, 624 kB, 32 columns.*
 
 The parsed call detail records: one row per call, SMS or data event (A party, B party, time, duration, call type, IMEI, IMSI, tower, LAC, operator), tied to its source file and row.
+
+**When it is stored & where it's read**
+
+- **Stored:** During an import, one row per call, SMS or data event.
+- **Read:** Record lists, record details, CDR search and analytics, and location analysis.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -517,6 +615,12 @@ Personal or sensitive columns: `a_party`, `b_party`, `imei`, `imsi`, `a_party_ca
 
 Hash-linked chain of custody of each uploaded source file (received, hashed, parsed, withdrawn...), per case and import.
 
+**When it is stored & where it's read**
+
+- **Stored:** During upload and import, and by integrity checks.
+- **Read:** The file's evidence view and the chain verification.
+- **Automatic:** Append-only: triggers refuse UPDATE, DELETE and TRUNCATE.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | uuid | no | `gen_random_uuid()` | PK |  |
@@ -563,6 +667,11 @@ Hash-linked chain of custody of each uploaded source file (received, hashed, par
 
 Hash-linked chain of custody for CDR analysis: every analysis action on a case (search, graph, report...) is chained to the previous one (`previous_event_hash`, `event_hash`) and points to its audit event.
 
+**When it is stored & where it's read**
+
+- **Stored:** When an analyst runs a CDR analysis action.
+- **Read:** The case's analysis custody view, and the custody summary in CDR analysis reports.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `custody_id` | bigint | no | `nextval('cdr.analysis_custody_events_custody_id_seq'::regclass)` | PK |  |
@@ -604,6 +713,11 @@ Hash-linked chain of custody for CDR analysis: every analysis action on a case (
 
 Who did what, when.
 
+**When it is stored & where it's read**
+
+- **Stored:** Every logged CDR action, including `report.export` with the PDF's SHA-256.
+- **Read:** CDR audit lists, per-case action counts, and "Check a report file" (CDR analysis reports).
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `event_id` | bigint | no | `nextval('cdr.audit_events_event_id_seq'::regclass)` | PK |  |
@@ -637,6 +751,11 @@ Personal or sensitive columns: `client_ip`.
 
 Append-only events giving a phone number a label in a case (for example suspect, victim), with a note and who set it.
 
+**When it is stored & where it's read**
+
+- **Stored:** When an analyst sets or changes a number's label.
+- **Read:** Current labels in the analysis screens, and label history.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `label_event_id` | bigint | no | `nextval('cdr.number_label_events_label_event_id_seq'::regclass)` | PK |  |
@@ -667,6 +786,12 @@ Append-only events giving a phone number a label in a case (for example suspect,
 *Table, 0 rows, 24 kB, 6 columns.*
 
 A free-text note an analyst attached to a location finding.
+
+**When it is stored & where it's read**
+
+- **Stored:** Not by the current code.
+- **Read:** Not by the current code.
+- **Note:** The table exists, but no screen or job uses it yet.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -700,6 +825,11 @@ A free-text note an analyst attached to a location finding.
 
 Registry of case ids known to the CDR module. Empty in this database: cases come from the main application.
 
+**When it is stored & where it's read**
+
+- **Stored:** `POST /api/cdr/cases` only. In the merged app cases come from the main application.
+- **Read:** Nothing reads it.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `case_id` | text | no |  | PK |  |
@@ -720,6 +850,11 @@ Registry of case ids known to the CDR module. Empty in this database: cases come
 *Table, 0 rows, 24 kB, 4 columns.*
 
 Which CDR users (subjects) were granted access to which case. Empty: access follows the main application's case teams.
+
+**When it is stored & where it's read**
+
+- **Stored:** With `case_registry`, by `POST /api/cdr/cases`.
+- **Read:** The CDR access check, which adds any granted cases.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -742,6 +877,11 @@ Which CDR users (subjects) were granted access to which case. Empty: access foll
 *Table, 15 rows, 192 kB, 50 columns.*
 
 Cell tower master data, versioned: one row per version of a tower (network generation, MCC/MNC, area code, cell identity, site, latitude/longitude, address, district, validity, verification status). Used to place records on the map.
+
+**When it is stored & where it's read**
+
+- **Stored:** Tower imports (new versions), closing old versions, and verification.
+- **Read:** Location analysis (matching a call's cell to a tower), towers in an area, and the tower register.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -857,6 +997,11 @@ Personal or sensitive columns: `address`, `pincode`.
 
 Append-only log of every change of a cell tower version's verification status (old status, new status, note, who).
 
+**When it is stored & where it's read**
+
+- **Stored:** By a database trigger, whenever a tower version's verification status, verifier or note changes.
+- **Read:** The tower's verification history.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `log_id` | bigint | no | `identity (always)` | PK |  |
@@ -888,6 +1033,11 @@ Append-only log of every change of a cell tower version's verification status (o
 *Table, 10 rows, 64 kB, 20 columns.*
 
 One tower master-data import (file, operator, identifier format, effective date, status) with counts of rows accepted, rejected, warned, new versions, closed versions and unchanged.
+
+**When it is stored & where it's read**
+
+- **Stored:** When a tower file is submitted and while it is processed.
+- **Read:** Import status and results, duplicate-file checks, and tower source verification.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -943,6 +1093,11 @@ One tower master-data import (file, operator, identifier format, effective date,
 
 A row-level problem found in a tower import (row number, field, error code, severity, message, raw row).
 
+**When it is stored & where it's read**
+
+- **Stored:** During a tower import, for every row with a problem.
+- **Read:** The tower import's error list.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `error_id` | bigint | no | `identity (always)` | PK |  |
@@ -977,6 +1132,12 @@ A row-level problem found in a tower import (row number, field, error code, seve
 *Table, 0 rows, 32 kB, 13 columns.*
 
 A saved result of a location analysis (type, parameters, result, rule version) with its review status and reviewer.
+
+**When it is stored & where it's read**
+
+- **Stored:** Not by the current code.
+- **Read:** Not by the current code.
+- **Note:** The table exists, but no screen or job uses it yet.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -1022,6 +1183,12 @@ A saved result of a location analysis (type, parameters, result, rule version) w
 
 A finalised, signed-off summary of a location analysis: parameters, the snapshot, its SHA-256, rule version, who finalised it and when.
 
+**When it is stored & where it's read**
+
+- **Stored:** Not by the current code.
+- **Read:** Not by the current code.
+- **Note:** The table exists, but no screen or job uses it yet.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `final_id` | uuid | no |  | PK |  |
@@ -1062,6 +1229,11 @@ A finalised, signed-off summary of a location analysis: parameters, the snapshot
 *Table, 15 rows, 112 kB, 26 columns.*
 
 Index of the encrypted files of the location module (reports, tower CSVs): purpose, status, case, name, sizes, SHA-256 of content and ciphertext, storage path, key version, scan result. The bytes are in the file store on disk, not in the database.
+
+**When it is stored & where it's read**
+
+- **Stored:** When the location module stores a file (report or tower CSV).
+- **Read:** Report lists and downloads, file verification, and "Check a report file" (CDR location reports).
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -1120,6 +1292,11 @@ Index of the encrypted files of the location module (reports, tower CSVs): purpo
 *Table, 495 rows, 784 kB, 22 columns.*
 
 Outbox of location-module events waiting to be delivered to other systems (payload, hash, delivery status, attempts, lease). Guarantees events are delivered once and in order.
+
+**When it is stored & where it's read**
+
+- **Stored:** When the location module records an event; delivery and reconciliation update its state.
+- **Read:** Delivery, reconciliation, evidence history views and outbox metrics.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -1181,6 +1358,11 @@ Outbox of location-module events waiting to be delivered to other systems (paylo
 
 Append-only delivery history (no UPDATE/DELETE/TRUNCATE; trigger + grants)
 
+**When it is stored & where it's read**
+
+- **Stored:** On each delivery attempt.
+- **Read:** Reconciliation (delivery receipts).
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `log_id` | bigint | no | `identity (by default)` | PK |  |
@@ -1218,6 +1400,11 @@ Append-only delivery history (no UPDATE/DELETE/TRUNCATE; trigger + grants)
 
 Alembic marker: which revision of the CDR import migration chain (`backend/cdr_alembic/import`) is applied.
 
+**When it is stored & where it's read**
+
+- **Stored:** CDR import migrations (`backend/cdr_alembic/import`).
+- **Read:** Alembic, to know which migrations are still to run.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `version_num` | character varying(32) | no |  | PK |  |
@@ -1228,6 +1415,11 @@ Alembic marker: which revision of the CDR import migration chain (`backend/cdr_a
 *Table, 1 rows, 24 kB, 1 columns.*
 
 Alembic marker: which revision of the CDR location migration chain (`backend/cdr_alembic/location`) is applied.
+
+**When it is stored & where it's read**
+
+- **Stored:** CDR location migrations (`backend/cdr_alembic/location`).
+- **Read:** Alembic, to know which migrations are still to run.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -1241,6 +1433,11 @@ Alembic marker: which revision of the CDR location migration chain (`backend/cdr
 *View, no stored rows (a view reads other tables), 0 bytes, 35 columns.*
 
 VIEW. The stable, versioned contract view over `cdr_records` that the analysis code reads (UTC and local times, durations, source references).
+
+**When it is stored & where it's read**
+
+- **Stored:** Never: a view holds no rows; it shows `cdr_records` live.
+- **Read:** The CDR integration adapter when the "D1 view" option is switched on; off by default, so normally unused.
 
 Reads from: `cdr.cdr_records`.
 
@@ -1291,6 +1488,11 @@ Personal or sensitive columns: `a_party`, `b_party`, `a_party_raw`, `b_party_raw
 
 VIEW. The stable, versioned contract view over `custody_events` (public details only).
 
+**When it is stored & where it's read**
+
+- **Stored:** Never: a view holds no rows; it shows `custody_events` live.
+- **Read:** The CDR custody reader when the "D1 view" option is switched on; off by default, so normally unused.
+
 Reads from: `cdr.custody_events`.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
@@ -1316,6 +1518,11 @@ Reads from: `cdr.custody_events`.
 *View, no stored rows (a view reads other tables), 0 bytes, 12 columns.*
 
 VIEW. The stable, versioned contract view over `source_files` (evidence id, recorded SHA-256, status).
+
+**When it is stored & where it's read**
+
+- **Stored:** Never: a view holds no rows; it shows `source_files` live.
+- **Read:** The CDR custody reader when the "D1 view" option is switched on; off by default, so normally unused.
 
 Reads from: `cdr.source_files`.
 

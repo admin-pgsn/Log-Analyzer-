@@ -2,39 +2,78 @@
 
 Database `pramod-test-2` (PostgreSQL 14.24) on the shared Azure server, read on **2026-12-07 07:03 UTC**. Row counts and sizes are a snapshot: they change as people work. Structure (tables, columns, keys, indexes, triggers) is read from the database itself. No data values are shown in this file, only names, types and counts.
 
-Other schemas of the same database: [`public`](public.md), [`cdr`](cdr.md).
+Other schemas of the same database: [`public`](public.md), [`cdr`](cdr.md). New here? Start with [README.md](README.md): how the three schemas connect, where to look, and a glossary of terms.
 
-## Quick reference: tables and what they store
+## Quick reference: tables, what they store, when it is stored and where it's read
 
-One line per table: **table name: the data it stores**. Click a name for its full details.
+One row per table, grouped by area: what it stores, **when it is stored** (the action that saves the data) and **where it's read** (the screens, checks and features that use it). Click a name for its full details. New to these terms? See the glossary in [README.md](README.md#glossary).
 
-1. [`case_links`](#ipdr-case_links): IPDR's list of cases (case reference KH-..., title, status, opened and closed by)
-2. [`app_user`](#ipdr-app_user): IPDR user accounts: username, name, password hash, lock state, two-step verification
-3. [`app_role`](#ipdr-app_role): The IPDR role catalogue (role code and description)
-4. [`user_role`](#ipdr-user_role): Which IPDR role each IPDR user holds (who granted it and when)
-5. [`mfa_recovery_code`](#ipdr-mfa_recovery_code): Hashed one-time recovery codes for IPDR two-step verification
-6. [`unmask_grants`](#ipdr-unmask_grants): Time-limited approvals to see unmasked personal data for one case
-7. [`operators`](#ipdr-operators): Telecom operators whose data is held (code, name, MCC, MNC, timezone)
-8. [`ingest_batches`](#ipdr-ingest_batches): Each uploaded IPDR file: operator, data kind, SHA-256, parser, status, record counts
-9. [`ingest_rejects`](#ipdr-ingest_rejects): Records of an upload that could not be parsed (reason code, detail, raw excerpt)
-10. [`ipdr_flow`](#ipdr-ipdr_flow): The internet sessions: subscriber IP, NAT IP, destination, bytes, start, end (per day)
-11. [`flow_template`](#ipdr-flow_template): NetFlow/IPFIX templates from an exporter, needed to decode flow records
-12. [`aaa_session`](#ipdr-aaa_session): RADIUS/AAA sessions: which subscriber (MSISDN, IMSI, IMEI) had which IP and when
-13. [`nat_translation`](#ipdr-nat_translation): Carrier NAT logs: private IP and ports mapped to public IP and ports, and when
-14. [`subscriber_profile`](#ipdr-subscriber_profile): Subscriber details from the operator: MSISDN, IMSI, IMEI, name, address, ID
-15. [`device_artefact`](#ipdr-device_artefact): Device evidence tied to a subscriber and time (type, URL, host, title, source)
-16. [`cdr_record`](#ipdr-cdr_record): Call records supplied with IPDR data (A and B numbers, IMSI, IMEI, time, cell)
-17. [`cell_site`](#ipdr-cell_site): Cell sites from the operator: cell id, name, coordinates, azimuth, address
-18. [`ti_feed_snapshot`](#ipdr-ti_feed_snapshot): Loaded threat-intelligence feed versions (feed, source, SHA-256, indicator count)
-19. [`ti_indicator`](#ipdr-ti_indicator): Threat-intelligence indicators (IP network, domain or URL, category, confidence, score, validity)
-20. [`ti_match`](#ipdr-ti_match): Hits between internet sessions and threat-intelligence indicators
-21. [`geoip_version`](#ipdr-geoip_version): Each loaded GeoIP database version (source, label, SHA-256, record count, which one is active)
-22. [`geoip_range`](#ipdr-geoip_range): IP ranges of the GeoIP database: country, region, city, coordinates, ASN
-23. [`anomaly_run`](#ipdr-anomaly_run): Runs of the anomaly detectors (model version, time range, anomalies found)
-24. [`anomaly`](#ipdr-anomaly): Detected anomalies (detector, subject, value vs baseline, z-score) and their triage
-25. [`exports`](#ipdr-exports): Signed export packages for a case: query, files and hashes, masking, signature
-26. [`audit_ledger`](#ipdr-audit_ledger): Hash-chained audit log of everything done in IPDR (who, action, target, outcome)
-27. [`alembic_version`](#ipdr-alembic_version): Migration marker: which version of the IPDR database structure is applied
+**Cases, users and access**
+
+| # | Table | What it stores | When it is stored & where it's read |
+|---:|---|---|---|
+| **1** | [`case_links`](#ipdr-case_links) | IPDR's list of cases (case reference KH-..., title, status, opened and closed by) | **Stored:** When a user opens IPDR, their open main-app cases are copied in; also when a case is created or closed in IPDR. **Read:** Every case action: uploads, exports, unmask grants. |
+| **2** | [`app_user`](#ipdr-app_user) | IPDR user accounts: username, name, password hash, lock state, two-step verification | **Stored:** Account created or changed, logins (failed count, lock), password and two-step changes; embed user made at start-up. **Read:** Login, opening IPDR from the main app, user lists, audit. |
+| **3** | [`app_role`](#ipdr-app_role) | The IPDR role catalogue (role code and description) | **Stored:** Only by IPDR migrations. **Read:** Setting a user's roles, user lists, and building login tokens. |
+| **4** | [`user_role`](#ipdr-user_role) | Which IPDR role each IPDR user holds (who granted it and when) | **Stored:** When an admin sets a user's roles. **Read:** Login and embed tokens (what the user may do), and user lists. |
+| **5** | [`mfa_recovery_code`](#ipdr-mfa_recovery_code) | Hashed one-time recovery codes for IPDR two-step verification | **Stored:** When two-step verification is confirmed, reset, or a code is used. **Read:** The second login step and the two-step status. |
+| **6** | [`unmask_grants`](#ipdr-unmask_grants) | Time-limited approvals to see unmasked personal data for one case | **Stored:** When a grant is requested, approved or revoked. **Read:** Every screen and export that shows personal data (masked or not), and the grants list. |
+
+**Operators and uploads**
+
+| # | Table | What it stores | When it is stored & where it's read |
+|---:|---|---|---|
+| **7** | [`operators`](#ipdr-operators) | Telecom operators whose data is held (code, name, MCC, MNC, timezone) | **Stored:** When an operator is registered or its subscriber networks are set. **Read:** Uploads, all searches, threat-intel matches, NAT tolerance, the case file and the overview. |
+| **8** | [`ingest_batches`](#ipdr-ingest_batches) | Each uploaded IPDR file: operator, data kind, SHA-256, parser, status, record counts | **Stored:** When a file is uploaded, processed, retried or deleted. **Read:** The Uploads list, the overview, and the custody part of exports. |
+| **9** | [`ingest_rejects`](#ipdr-ingest_rejects) | Records of an upload that could not be parsed (reason code, detail, raw excerpt) | **Stored:** During an upload, for every record that could not be parsed. **Read:** The upload's detail page. |
+
+**Internet sessions (the IPDR data)**
+
+| # | Table | What it stores | When it is stored & where it's read |
+|---:|---|---|---|
+| **10** | [`ipdr_flow`](#ipdr-ipdr_flow) | The internet sessions: subscriber IP, NAT IP, destination, bytes, start, end (per day) | **Stored:** IPDR CSV, NetFlow/IPFIX/sFlow capture and case workbook uploads. **Read:** Session search, threat alerts and exposure, anomaly detection, and the overview. |
+| **11** | [`flow_template`](#ipdr-flow_template) | NetFlow/IPFIX templates from an exporter, needed to decode flow records | **Stored:** During a flow-capture upload, when a new template arrives. **Read:** Decoding later flow captures. |
+| **12** | [`aaa_session`](#ipdr-aaa_session) | RADIUS/AAA sessions: which subscriber (MSISDN, IMSI, IMEI) had which IP and when | **Stored:** RADIUS/AAA and case workbook uploads. **Read:** Session and subscriber search, threat alerts, and anomaly detection. |
+| **13** | [`nat_translation`](#ipdr-nat_translation) | Carrier NAT logs: private IP and ports mapped to public IP and ports, and when | **Stored:** CGNAT log and case workbook uploads. **Read:** Subscriber NAT allocations (who held a public IP and port). |
+
+**Subscriber, device, call and cell data**
+
+| # | Table | What it stores | When it is stored & where it's read |
+|---:|---|---|---|
+| **14** | [`subscriber_profile`](#ipdr-subscriber_profile) | Subscriber details from the operator: MSISDN, IMSI, IMEI, name, address, ID | **Stored:** Case workbook uploads (Subscribers sheet). **Read:** The case file's subscriber details (KYC). |
+| **15** | [`device_artefact`](#ipdr-device_artefact) | Device evidence tied to a subscriber and time (type, URL, host, title, source) | **Stored:** Case workbook uploads (Device_Artefacts sheet). **Read:** The case file's web history. |
+| **16** | [`cdr_record`](#ipdr-cdr_record) | Call records supplied with IPDR data (A and B numbers, IMSI, IMEI, time, cell) | **Stored:** CDR CSV, PGW CDR and case workbook uploads. **Read:** CDR search and served-cell lookups. |
+| **17** | [`cell_site`](#ipdr-cell_site) | Cell sites from the operator: cell id, name, coordinates, azimuth, address | **Stored:** Case workbook uploads (Cell_Sites sheet). **Read:** The case file's location view. |
+
+**Threat intelligence and GeoIP**
+
+| # | Table | What it stores | When it is stored & where it's read |
+|---:|---|---|---|
+| **18** | [`ti_feed_snapshot`](#ipdr-ti_feed_snapshot) | Loaded threat-intelligence feed versions (feed, source, SHA-256, indicator count) | **Stored:** Loading a threat-intelligence feed (`python -m app.ipdr.intel`). **Read:** The Feeds list, reputation lookups and threat alerts. |
+| **19** | [`ti_indicator`](#ipdr-ti_indicator) | Threat-intelligence indicators (IP network, domain or URL, category, confidence, score, validity) | **Stored:** With each feed load. **Read:** Matching, reputation lookups, threat alerts and the case file's web history. |
+| **20** | [`ti_match`](#ipdr-ti_match) | Hits between internet sessions and threat-intelligence indicators | **Stored:** At upload (new sessions vs active indicators) and after a new feed load (retro-hunt over stored sessions). **Read:** Threat alerts, overview, subscriber 360, case file, anomaly detection. |
+| **21** | [`geoip_version`](#ipdr-geoip_version) | Each loaded GeoIP database version (source, label, SHA-256, record count, which one is active) | **Stored:** Loading or activating GeoIP data (`python -m app.ipdr.geo`). **Read:** The GeoIP versions list. |
+| **22** | [`geoip_range`](#ipdr-geoip_range) | IP ranges of the GeoIP database: country, region, city, coordinates, ASN | **Stored:** With each GeoIP load. **Read:** GeoIP lookups, maps and the overview. |
+
+**Anomaly detection**
+
+| # | Table | What it stores | When it is stored & where it's read |
+|---:|---|---|---|
+| **23** | [`anomaly_run`](#ipdr-anomaly_run) | Runs of the anomaly detectors (model version, time range, anomalies found) | **Stored:** When detection is run from the Anomalies screen or `python -m app.ipdr.anomaly`. **Read:** The anomaly runs list. |
+| **24** | [`anomaly`](#ipdr-anomaly) | Detected anomalies (detector, subject, value vs baseline, z-score) and their triage | **Stored:** Each detection run, and analyst triage. **Read:** Anomaly search, the overview, and export packages and reports. |
+
+**Exports and audit**
+
+| # | Table | What it stores | When it is stored & where it's read |
+|---:|---|---|---|
+| **25** | [`exports`](#ipdr-exports) | Signed export packages for a case: query, files and hashes, masking, signature | **Stored:** When a user creates or deletes an export. **Read:** The exports list, verification, downloads and "Check a report file" (IPDR export PDFs). |
+| **26** | [`audit_ledger`](#ipdr-audit_ledger) | Hash-chained audit log of everything done in IPDR (who, action, target, outcome) | **Stored:** Every IPDR action (login, upload, search, export, grant...). **Read:** The IPDR audit screen, chain verification, checkpoints and export custody. |
+
+**Technical**
+
+| # | Table | What it stores | When it is stored & where it's read |
+|---:|---|---|---|
+| **27** | [`alembic_version`](#ipdr-alembic_version) | Migration marker: which version of the IPDR database structure is applied | **Stored:** `alembic -c ipdr_alembic.ini upgrade head` when the backend starts. **Read:** Alembic, to know which migrations are still to run. |
 
 Also: `ipdr_flow_p…` and `ipdr_flow_default` (16 partitions): the day-by-day parts of `ipdr_flow`.
 
@@ -42,7 +81,7 @@ Count check (as pgAdmin shows it): **27 tables** and **0 views**. pgAdmin lists 
 
 ## Contents
 
-- [Quick reference: tables and what they store](#quick-reference-tables-and-what-they-store)
+- [Quick reference: tables, what they store, when it is stored and where it's read](#quick-reference-tables-what-they-store-when-it-is-stored-and-where-its-read)
 - [1. Overview](#1-overview)
 - [2. Tables at a glance](#2-tables-at-a-glance)
 - [3. Table details](#3-table-details)
@@ -78,6 +117,31 @@ Everything IPDR Analysis keeps: its own users and access grants, telecom operato
 - **Partitions.** `ipdr_flow` (the internet sessions) is split into one partition per day (`ipdr_flow_pYYYYMMDD`), created by `ipdr_ensure_flow_partition`; rows outside them go to `ipdr_flow_default`.
 - **Hash chain and signatures.** `audit_ledger` is hash-chained; `exports` records signed export packages (Ed25519 signature, manifest hash). Export files are kept under `data/exports`.
 - **Masking.** Subscriber details are masked in exports unless an unmask grant (`unmask_grants`) exists.
+
+### How the data flows
+
+The main path through this schema: operator files come in, are matched against threat intelligence, then searched, analysed and exported, and every action is recorded. Dotted arrows are records made automatically.
+
+```mermaid
+flowchart TD
+  MAIN["A user opens IPDR from the main application"] --> ACC["Cases and accounts<br/>case_links, app_user, user_role"]
+  OPS["Admin registers operators<br/>operators"] --> ING
+  ACC --> ING["File upload<br/>ingest_batches, ingest_rejects"]
+  ING --> SESS["Internet sessions<br/>ipdr_flow, one partition per day; flow_template"]
+  ING --> LINK["Who had which IP<br/>aaa_session, nat_translation"]
+  ING --> SUB["Subscriber, device, call and cell data<br/>subscriber_profile, device_artefact, cdr_record, cell_site"]
+  FEED["Threat feeds, loaded by a tool<br/>ti_feed_snapshot, ti_indicator"] -.->|"matching"| HIT["ti_match"]
+  SESS -.->|"matching at upload"| HIT
+  GEO["GeoIP data, loaded by a tool<br/>geoip_version, geoip_range"] --> SRCH
+  SESS --> SRCH["Search and analysis<br/>personal data masked unless unmask_grants allows"]
+  LINK --> SRCH
+  SUB --> SRCH
+  HIT --> SRCH
+  SESS --> AN["Anomaly detection<br/>anomaly_run, anomaly"]
+  AN --> SRCH
+  SRCH --> EXP["Signed export package<br/>exports"]
+  ACC -.->|"every action"| LED["Hash-chained audit<br/>audit_ledger"]
+```
 
 ## 2. Tables at a glance
 
@@ -161,6 +225,11 @@ For each table: what it holds, its columns, and the rules the database enforces 
 
 The IPDR module's list of cases (case reference `KH-...`, title, status, who opened and closed it). Exports and data are tied to these.
 
+**When it is stored & where it's read**
+
+- **Stored:** When a user opens IPDR, their open main-app cases are created here; also when a case is created or closed in IPDR.
+- **Read:** Every case-scoped action: uploads, exports, unmask grants and opening a case.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | bigint | no | `identity (by default)` | PK |  |
@@ -192,6 +261,11 @@ The IPDR module's list of cases (case reference `KH-...`, title, status, who ope
 *Table, 1 rows, 48 kB, 14 columns.*
 
 IPDR user accounts (username, name, password hash, lock and failed-login counters, two-step verification state).
+
+**When it is stored & where it's read**
+
+- **Stored:** Account creation and changes, logins (failed counts, lock), password and two-step changes; the embed user is made at start-up.
+- **Read:** Login, the embed token that opens IPDR from the main app, user lists, exports and audit.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -231,6 +305,11 @@ Personal or sensitive columns: `full_name`, `password_hash`, `password_changed_a
 
 The IPDR role catalogue (role code and description).
 
+**When it is stored & where it's read**
+
+- **Stored:** Only by IPDR migrations.
+- **Read:** Setting a user's roles, user lists, and building login tokens.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | smallint | no | `identity (by default)` | PK |  |
@@ -252,6 +331,11 @@ The IPDR role catalogue (role code and description).
 *Table, 4 rows, 40 kB, 4 columns.*
 
 Which IPDR role each IPDR user holds (who granted it and when).
+
+**When it is stored & where it's read**
+
+- **Stored:** When an admin sets a user's roles.
+- **Read:** Login and embed tokens (what the user may do), and user lists.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -276,6 +360,11 @@ Which IPDR role each IPDR user holds (who granted it and when).
 *Table, 0 rows, 24 kB, 6 columns.*
 
 Hashed one-time recovery codes for IPDR two-step verification.
+
+**When it is stored & where it's read**
+
+- **Stored:** When two-step verification is confirmed, reset, or a code is used.
+- **Read:** The second login step and the two-step status.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -302,6 +391,11 @@ Hashed one-time recovery codes for IPDR two-step verification.
 *Table, 0 rows, 24 kB, 10 columns.*
 
 Time-limited approvals to see unmasked personal data for one case (justification, requested, approved by, expires, revoked). Empty: nothing unmasked yet.
+
+**When it is stored & where it's read**
+
+- **Stored:** When a grant is requested, approved or revoked.
+- **Read:** Every screen and export that shows personal data (masked or not), and the grants list.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -343,6 +437,11 @@ Time-limited approvals to see unmasked personal data for one case (justification
 
 The telecom operators whose data is held (code, name, type, MCC, MNC, timezone, clock-skew tolerance, subscriber networks).
 
+**When it is stored & where it's read**
+
+- **Stored:** When an operator is registered or its subscriber networks are set.
+- **Read:** Uploads, all searches, threat-intel matches, NAT tolerance, the case file and the overview.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | smallint | no | `identity (by default)` | PK |  |
@@ -377,6 +476,11 @@ The telecom operators whose data is held (code, name, type, MCC, MNC, timezone, 
 *Table, 8 rows, 64 kB, 26 columns.*
 
 Each file uploaded to IPDR: operator, kind of data, original name, size, SHA-256, legal reference, who received it, parser name and version, status, and counts of records received, parsed and rejected. The chain-of-custody starting point.
+
+**When it is stored & where it's read**
+
+- **Stored:** When a file is uploaded, processed, retried or deleted.
+- **Read:** The Uploads list, the overview, and the custody part of exports.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -439,6 +543,11 @@ Each file uploaded to IPDR: operator, kind of data, original name, size, SHA-256
 
 Records of an upload that could not be parsed (reason code, detail, raw excerpt).
 
+**When it is stored & where it's read**
+
+- **Stored:** During an upload, for every record that could not be parsed.
+- **Read:** The upload's detail page.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | bigint | no | `identity (by default)` | PK |  |
@@ -469,6 +578,12 @@ Records of an upload that could not be parsed (reason code, detail, raw excerpt)
 *Partitioned table, 2,284 rows, 3.4 MB, 43 columns.*
 
 PARTITIONED TABLE (one partition per day). The core IPDR data: one row per internet session or flow (subscriber IP and port, NAT public IP and port, destination IP, port and domain, protocol, bytes up and down, start, end, duration). See the partitions list below.
+
+**When it is stored & where it's read**
+
+- **Stored:** IPDR CSV, NetFlow/IPFIX/sFlow capture and case workbook uploads.
+- **Read:** Session search, threat alerts and exposure, anomaly detection, and the overview.
+- **Automatic:** A day partition is created as needed by `ipdr_ensure_flow_partition`.
 
 Partitioned by `RANGE (session_start)` (see the Partitions section).
 
@@ -568,6 +683,11 @@ Personal or sensitive columns: `subscriber_ip`, `msisdn`, `imsi`, `imei`, `imeis
 
 NetFlow/IPFIX templates received from an exporter (needed to decode flow records). Empty when only file-based data is loaded.
 
+**When it is stored & where it's read**
+
+- **Stored:** During a flow-capture upload, when a new template arrives.
+- **Read:** Decoding later flow captures.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | bigint | no | `identity (by default)` | PK |  |
@@ -605,6 +725,11 @@ NetFlow/IPFIX templates received from an exporter (needed to decode flow records
 *Table, 90 rows, 152 kB, 20 columns.*
 
 RADIUS/AAA accounting sessions from the operator: which subscriber (MSISDN, IMSI, IMEI) had which framed IP between start and stop, on which cell and radio type. Used to map an IP address to a person.
+
+**When it is stored & where it's read**
+
+- **Stored:** RADIUS/AAA and case workbook uploads.
+- **Read:** Session and subscriber search, threat alerts, and anomaly detection.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -662,6 +787,11 @@ Personal or sensitive columns: `framed_ip`, `msisdn`, `imsi`, `imei`, `imeisv`.
 
 Carrier-grade NAT logs: which private IP and port range was mapped to which public IP and port range, for how long. Used to resolve a public IP and port back to a subscriber.
 
+**When it is stored & where it's read**
+
+- **Stored:** CGNAT log and case workbook uploads.
+- **Read:** Subscriber NAT allocations (who held a public IP and port).
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | uuid | no | `gen_random_uuid()` | PK |  |
@@ -714,6 +844,11 @@ Personal or sensitive columns: `private_ip`.
 *Table, 4 rows, 96 kB, 20 columns.*
 
 Subscriber details supplied by the operator (MSISDN, IMSI, IMEI, name, address, e-mail, ID document, connection type, activation date, device model). Personal data: masked in exports unless an unmask grant exists.
+
+**When it is stored & where it's read**
+
+- **Stored:** Case workbook uploads (Subscribers sheet).
+- **Read:** The case file's subscriber details (KYC).
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -769,6 +904,11 @@ Personal or sensitive columns: `msisdn`, `imsi`, `imei`, `full_name`, `address`,
 
 Device-related evidence tied to a subscriber and time (artefact type, URL, host, title, source, note).
 
+**When it is stored & where it's read**
+
+- **Stored:** Case workbook uploads (Device_Artefacts sheet).
+- **Read:** The case file's web history.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | uuid | no | `gen_random_uuid()` | PK |  |
@@ -817,6 +957,11 @@ Personal or sensitive columns: `msisdn`, `imsi`, `imei`.
 *Table, 102 rows, 144 kB, 16 columns.*
 
 Call detail records supplied by an operator alongside IPDR data (record type, direction, A and B numbers, IMSI, IMEI, time, duration, cell, LAC).
+
+**When it is stored & where it's read**
+
+- **Stored:** CDR CSV, PGW CDR and case workbook uploads.
+- **Read:** CDR search and served-cell lookups.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -873,6 +1018,11 @@ Personal or sensitive columns: `a_msisdn`, `b_number`, `imsi`, `imei`.
 
 Cell site master data supplied by the operator (cell id, site name, coordinates, azimuth, coverage, city, state, address, radio type).
 
+**When it is stored & where it's read**
+
+- **Stored:** Case workbook uploads (Cell_Sites sheet).
+- **Read:** The case file's location view.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | uuid | no | `gen_random_uuid()` | PK |  |
@@ -921,6 +1071,11 @@ Personal or sensitive columns: `address`.
 
 Each loaded threat-intelligence feed version (feed, label, source URL, SHA-256, indicator count, who loaded it).
 
+**When it is stored & where it's read**
+
+- **Stored:** Loading a threat-intelligence feed (`python -m app.ipdr.intel`).
+- **Read:** The Feeds list, reputation lookups and threat alerts.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | integer | no | `identity (by default)` | PK |  |
@@ -950,6 +1105,11 @@ Each loaded threat-intelligence feed version (feed, label, source URL, SHA-256, 
 *Table, 50 rows, 104 kB, 14 columns.*
 
 Threat-intelligence indicators (IP network, domain or URL, category, confidence, score, validity).
+
+**When it is stored & where it's read**
+
+- **Stored:** With each feed load.
+- **Read:** Matching, reputation lookups, threat alerts and the case file's web history.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -997,6 +1157,11 @@ Threat-intelligence indicators (IP network, domain or URL, category, confidence,
 *Table, 1,520 rows, 664 kB, 8 columns.*
 
 Hits between flows and threat-intelligence indicators (which flow, which indicator, matched on what).
+
+**When it is stored & where it's read**
+
+- **Stored:** When flows are uploaded (real-time matching), and when a new feed is loaded (retro-hunt over stored flows).
+- **Read:** Threat alerts and matches, the overview, subscriber 360, case file and anomaly detection.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -1051,6 +1216,11 @@ Hits between flows and threat-intelligence indicators (which flow, which indicat
 
 Each loaded GeoIP database version (source, label, SHA-256, record count, which one is active).
 
+**When it is stored & where it's read**
+
+- **Stored:** Loading or activating GeoIP data (`python -m app.ipdr.geo`).
+- **Read:** The GeoIP versions list.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | integer | no | `identity (by default)` | PK |  |
@@ -1078,6 +1248,11 @@ Each loaded GeoIP database version (source, label, SHA-256, record count, which 
 *Table, 76 rows, 64 kB, 10 columns.*
 
 IP ranges of the loaded GeoIP database (network, country, region, city, coordinates, ASN and organisation).
+
+**When it is stored & where it's read**
+
+- **Stored:** With each GeoIP load.
+- **Read:** GeoIP lookups, maps and the overview.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -1107,6 +1282,11 @@ IP ranges of the loaded GeoIP database (network, country, region, city, coordina
 
 One run of the anomaly detectors (model version, time range, detectors, parameters, how many anomalies found and inserted).
 
+**When it is stored & where it's read**
+
+- **Stored:** When detection is run from the Anomalies screen or `python -m app.ipdr.anomaly`.
+- **Read:** The anomaly runs list.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `id` | bigint | no | `identity (by default)` | PK |  |
@@ -1134,6 +1314,11 @@ One run of the anomaly detectors (model version, time range, detectors, paramete
 *Table, 10 rows, 136 kB, 22 columns.*
 
 A detected anomaly (detector, subject, time window, observed value against the baseline, robust z-score, explanation) with its triage status and who triaged it.
+
+**When it is stored & where it's read**
+
+- **Stored:** Each detection run, and analyst triage.
+- **Read:** Anomaly search, the overview, and export packages and reports.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -1188,6 +1373,11 @@ A detected anomaly (detector, subject, time window, observed value against the b
 *Table, 12 rows, 88 kB, 22 columns.*
 
 Signed export packages produced for a case: who made it, format, the query and its SHA-256, row count, masked or unmasked, justification, recipient, file list with hashes, manifest hash, Ed25519 signature, key fingerprint, and deletion tombstone.
+
+**When it is stored & where it's read**
+
+- **Stored:** When a user creates or deletes an export.
+- **Read:** The exports list, verification, downloads and "Check a report file" (IPDR export PDFs).
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
@@ -1249,6 +1439,12 @@ Personal or sensitive columns: `signature`.
 
 Hash-chained audit ledger of everything done in IPDR (who, action, target, case, justification, client IP, outcome, previous hash and own hash). Append-only.
 
+**When it is stored & where it's read**
+
+- **Stored:** Every IPDR action (login, upload, search, export, grant...).
+- **Read:** The IPDR audit screen, chain verification, checkpoints and export custody.
+- **Automatic:** Hash-chained: a changed row breaks the chain.
+
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
 | 1 | `seq` | bigint | no | `identity (always)` | PK |  |
@@ -1296,6 +1492,11 @@ Personal or sensitive columns: `client_ip`.
 *Table, 1 rows, 24 kB, 1 columns.*
 
 Alembic marker: which revision of the IPDR migration chain (`backend/ipdr_alembic`) is applied.
+
+**When it is stored & where it's read**
+
+- **Stored:** `alembic -c ipdr_alembic.ini upgrade head` when the backend starts.
+- **Read:** Alembic, to know which migrations are still to run.
 
 | # | Column | Type | Empty allowed | Default | Key | Personal |
 |---:|---|---|---|---|---|---|
