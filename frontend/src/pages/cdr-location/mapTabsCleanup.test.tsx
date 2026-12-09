@@ -234,7 +234,8 @@ describe("Location anomalies page", () => {
 
   it("names the movement checks in words and shows the cases found in a readable table", async () => {
     expect(ruleName("LA-01")).toBe("Impossible travel");
-    expect(ruleName("DQ-02", "Canonical cell without a tower version (details)")).toBe("Canonical cell without a tower version");
+    expect(ruleName("DQ-02", "Canonical cell without a tower version (details)")).toBe("Tower not in tower list");
+    expect(ruleName("DQ-99", "Some new check (details)")).toBe("Some new check");
     const finding = { rule_id: "LA-01", rule_version: "d3-location-v1", category: "movement", description: "Impossible travel", count: 1, record_ids: ["REC-1", "REC-2"],
       explanation: "Moved farther than possible.", instances: [{ entity_index: 0, from: { site_name: "Site A", time: "2026-10-01T09:00:00+05:30" }, to: { site_name: "Site B", time: "2026-10-01T09:30:00+05:30" }, distance_km: 410, delta_seconds: 1800, implied_speed_kmh: 820, record_ids: ["REC-1", "REC-2"] }] };
     const api = mockApi([{ match: /./, method: "POST", body: envelope({ findings: [finding], rules_evaluated: { "LA-01": "Impossible travel" }, rules_pending: {}, records_considered: 5, partial: false }, LOCATION_META) }]);

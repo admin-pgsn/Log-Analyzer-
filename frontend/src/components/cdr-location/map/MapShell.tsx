@@ -46,6 +46,8 @@ export type MapShellProps = {
   onSelectEvent?: (id: string) => void;
   /** Movement trajectory: [latitude, longitude] stays in time order (straight lines, not a route). */
   trajectory?: Array<[number, number]>;
+  /** Separate straight lines between two positions ([from, to] as [latitude, longitude]), e.g. the two records of an anomaly. */
+  segments?: Array<[[number, number], [number, number]]>;
   labels?: MapLabel[];
   coverage?: MapCoverage[];
   /** Zoom to the data whenever points/events change. */
@@ -72,6 +74,8 @@ export const EVENT_LAYER = "d3-events-circles";
 export const EVENT_SELECTED_LAYER = "d3-events-selected";
 export const TRAJECTORY_SOURCE = "d3-trajectory";
 export const TRAJECTORY_LAYER = "d3-trajectory-line";
+export const SEGMENT_SOURCE = "d3-segments";
+export const SEGMENT_LAYER = "d3-segments-line";
 export const COVERAGE_SOURCE = "d3-coverage";
 export const COVERAGE_FILL_LAYER = "d3-coverage-fill";
 export const COVERAGE_LINE_LAYER = "d3-coverage-line";
@@ -151,6 +155,15 @@ function trajectoryCollection(trajectory: Array<[number, number]>): GeoJSONSourc
   };
 }
 
+export function segmentCollection(segments: Array<[[number, number], [number, number]]>): GeoJSONSourceSpecification["data"] {
+  return {
+    type: "FeatureCollection",
+    features: segments
+      .filter(([[a, b], [c, d]]) => finite(a, b) && finite(c, d) && (a !== c || b !== d))
+      .map(([[a, b], [c, d]]) => ({ type: "Feature", geometry: { type: "LineString", coordinates: [[b, a], [d, c]] }, properties: {} })),
+  };
+}
+
 /** Circle polygon (64 vertices) around a centre; radius in metres on a spherical earth (display only). */
 export function circlePolygon(latitude: number, longitude: number, radiusM: number): number[][] {
   const ring: number[][] = [];
@@ -185,7 +198,7 @@ type Overlay = { id: string; x: number; y: number; text: string; kind: string };
  * a line with its vertices, and `onMapClick` reports clicked positions.
  */
 export function MapShell({
-  points, onSelect, onMapClick, outline, events, selectedEventId = null, onSelectEvent, trajectory, labels, coverage,
+  points, onSelect, onMapClick, outline, events, selectedEventId = null, onSelectEvent, trajectory, segments, labels, coverage,
   fit = false, focus = null, size = "default", basemap = "default", openTowers,
 }: MapShellProps = {}) {
   const container = useRef<HTMLDivElement>(null);
@@ -366,6 +379,23 @@ export function MapShell({
       paint: { "line-color": "#0068AF", "line-width": 3, "line-opacity": 0.85 },
     });
   }, [trajectory, status]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || status !== "ready" || !segments) return;
+    const data = segmentCollection(segments);
+    const existing = map.getSource(SEGMENT_SOURCE) as GeoJSONSource | undefined;
+    if (existing) {
+      existing.setData(data);
+      return;
+    }
+    map.addSource(SEGMENT_SOURCE, { type: "geojson", data });
+    map.addLayer({
+      id: SEGMENT_LAYER, type: "line", source: SEGMENT_SOURCE,
+      layout: { "line-cap": "round" },
+      paint: { "line-color": "#C83E4D", "line-width": 3, "line-dasharray": [2, 1.5], "line-opacity": 0.9 },
+    });
+  }, [segments, status]);
 
   useEffect(() => {
     const map = mapRef.current;

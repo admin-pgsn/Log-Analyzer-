@@ -1,0 +1,14 @@
+generation,mcc,mnc,area_code,cell_identity,cell_id_kind,latitude,longitude,azimuth_deg,site_name,address,district,province,cell_attribution
+2G,404,49,81,9301,ci16,17.437500,78.448300,0,"Ameerpet (H01, test)","Test data - locality name only, not an operator tower record",Hyderabad,Telangana,a_party
+2G,404,49,81,9302,ci16,17.423900,78.473800,60,"Tank Bund - Hussain Sagar (H02, test)","Test data - locality name only, not an operator tower record",Hyderabad,Telangana,a_party
+2G,404,49,82,9303,ci16,17.440100,78.348900,120,"Gachibowli (H03, test)","Test data - locality name only, not an operator tower record",Rangareddy,Telangana,a_party
+2G,404,49,82,9304,ci16,17.494800,78.399600,180,"Kukatpally (H04, test)","Test data - locality name only, not an operator tower record",Medchal-Malkajgiri,Telangana,a_party
+2G,404,49,83,9305,ci16,17.361600,78.474700,240,"Charminar (H05, test)","Test data - locality name only, not an operator tower record",Hyderabad,Telangana,a_party
+2G,404,49,83,9306,ci16,17.385000,78.486700,300,"Koti (H06, test)","Test data - locality name only, not an operator tower record",Hyderabad,Telangana,a_party
+2G,404,49,84,9307,ci16,17.412600,78.407100,0,"Jubilee Hills (H07, test)","Test data - locality name only, not an operator tower record",Hyderabad,Telangana,a_party
+2G,404,49,84,9308,ci16,17.329700,78.556000,60,"LB Nagar (H08, test)","Test data - locality name only, not an operator tower record",Rangareddy,Telangana,a_party
+4G,404,49,5101,26500011,eci28,17.447400,78.376200,120,"HITEC City (H09, test)","Test data - locality name only, not an operator tower record",Rangareddy,Telangana,a_party
+4G,404,49,5101,26500012,eci28,17.450400,78.380800,180,"Madhapur (H10, test)","Test data - locality name only, not an operator tower record",Rangareddy,Telangana,a_party
+4G,404,49,5102,26500021,eci28,17.240300,78.429400,240,"RGI Airport - Shamshabad (H11, test)","Test data - locality name only, not an operator tower record",Rangareddy,Telangana,a_party
+4G,404,49,5103,26500031,eci28,17.406500,78.477200,300,"Khairatabad (H12, test)","Test data - locality name only, not an operator tower record",Hyderabad,Telangana,a_party
+2G,404,49,84,9313,ci16,,,0,"Uppal (unsurveyed) (H13, test)","Test data - locality name only, not an operator tower record",Medchal-Malkajgiri,Telangana,a_party

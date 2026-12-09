@@ -1305,3 +1305,57 @@ details.limits > summary { cursor: pointer; font-weight: 600; }
 details.hash-fold > summary { cursor: pointer; list-style: none; }
 details.hash-fold[open] > code { display: block; word-break: break-all; margin-top: 4px; }
 .field { display: grid; gap: 4px; align-content: start; }
+
+/* ---------------------------------------------------------------- Location anomalies: visual overview, cards, journeys */
+.anomaly-tiles { list-style: none; margin: 12px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.anomaly-tile { --tone: var(--blue-600); border: 1px solid var(--border); border-top: 4px solid var(--tone); border-radius: var(--radius); background: var(--card); box-shadow: var(--shadow); }
+.anomaly-tile .tile-link { display: grid; gap: 4px; padding: 12px 14px; color: var(--text); text-decoration: none; height: 100%; box-sizing: border-box; }
+.anomaly-tile a.tile-link:hover, .anomaly-tile a.tile-link:focus-visible { background: var(--blue-050); }
+.tile-count { font-size: 1.8rem; font-weight: 800; line-height: 1; color: var(--tone); }
+.tile-label { font-weight: 600; font-size: 0.88rem; color: var(--text); }
+.tile-kind { font-size: 0.78rem; color: var(--text-muted); }
+.tile-hit.tile-quality { --tone: var(--blue-600); }
+.tile-hit.tile-movement { --tone: var(--error); }
+.tile-clear { --tone: var(--success); }
+.tile-pending { --tone: var(--text-muted); }
+
+.finding { --tone: var(--blue-600); --tone-bg: var(--blue-050); margin: 8px 0; padding: 10px 14px; border: 1px solid var(--border); border-left: 4px solid var(--tone); border-radius: var(--radius); background: var(--card); scroll-margin-top: 80px; }
+.finding-movement { --tone: var(--error); --tone-bg: var(--error-bg); }
+.finding-quality { --tone: var(--blue-600); --tone-bg: var(--blue-050); }
+.finding-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.finding-head strong { font-weight: 600; }
+.finding-count { display: inline-grid; place-items: center; min-width: 30px; height: 26px; padding: 0 8px; border-radius: 13px; font-weight: 800; font-size: 0.85rem; color: var(--tone); background: var(--tone-bg); box-sizing: border-box; }
+.finding-share { margin-left: auto; font-size: 0.82rem; color: var(--text-muted); }
+.clear-checks { margin: 8px 0; padding: 8px 12px; border-left: 4px solid var(--success); background: var(--success-bg); border-radius: 4px; font-size: 0.88rem; }
+
+.bar-track { fill: rgba(33, 37, 41, 0.08); }
+.bar-movement { fill: var(--error); }
+.bar-quality { fill: var(--warning); }
+.bar-ok { fill: var(--success); }
+
+.movement-visual { display: grid; gap: 12px; margin: 10px 0; }
+.journey-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 12px; }
+.journey-bg { fill: var(--page); stroke: var(--border); }
+.journey-line { stroke: var(--error); stroke-width: 3; stroke-dasharray: 8 6; }
+.journey-from { fill: var(--blue-600); stroke: #fff; stroke-width: 2; }
+.journey-to { fill: var(--error); stroke: #fff; stroke-width: 2; }
+.journey-pin-text { font-size: 11px; font-weight: 800; fill: #fff; }
+.journey-middle { font-size: 14px; font-weight: 800; fill: var(--navy-900); }
+.journey-gauge-value { font-size: 12px; font-weight: 700; fill: var(--error); }
+.gauge-limit { stroke: var(--navy-900); stroke-width: 2; }
+.route-line { stroke: var(--error); stroke-width: 2.5; }
+.route-arrow-head { fill: var(--error); }
+.route-site { fill: var(--blue-600); stroke: #fff; stroke-width: 2; }
+@media (max-width: 900px) { .journey-list { grid-template-columns: minmax(0, 1fr); } }
+.finding-details { margin-top: 4px; }
+.finding-details > summary { font-weight: 600; color: var(--blue-600); cursor: pointer; }
+.detail-plain { display: grid; gap: 6px; margin: 10px 0; padding: 10px 12px; background: var(--page); border-radius: var(--radius); }
+.detail-plain p { margin: 0; }
+.detail-label { display: block; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); margin-bottom: 2px; }
+.detail-records { margin: 10px 0; }
+.record-chips { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.record-chips li { font-family: ui-monospace, Consolas, monospace; font-size: 0.8rem; padding: 2px 8px; border: 1px solid var(--border); border-radius: 999px; background: #fff; }
+.detail-foot { margin: 10px 0 0; font-size: 0.75rem; color: var(--text-muted); }
+/* real-map panels on the analysis pages (co-location, anomalies) */
+.analysis-map { min-height: 320px; }
+.analysis-map .map-shell { margin: 0; }

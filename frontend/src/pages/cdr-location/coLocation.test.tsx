@@ -46,6 +46,9 @@ describePostScreen({
     for (const n of ["indicator", "thresholds-pending", "serving-tower"]) expect(container.querySelector(`[data-notice='${n}']`)).not.toBeNull();
     expect(container.querySelector("[data-section='limits-fold'] [data-notice='thresholds-pending']")).not.toBeNull();
     expect(container.querySelector("[data-section='co-summary']")).not.toBeNull();
+    // the shared sites are drawn on the real map (MapShell), not as a dot diagram
+    expect(container.querySelector("[data-viz='shared-tower-map']")?.getAttribute("data-sites")).toBe("1");
+    expect(container.querySelector("[data-viz='site-scatter']")).toBeNull();
   },
   empty: envelope({ ...DATA, occasions: [] }, LOCATION_META),
   emptyText: /No co-location occasions/,

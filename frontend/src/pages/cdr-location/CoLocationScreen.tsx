@@ -9,7 +9,10 @@ import { ANALYSIS_TIMEOUT_MS, type FetchLike } from "../../api/cdr-location/clie
 import { casePrefix } from "../../api/cdr-location/request";
 import { useApiCall } from "../../api/cdr-location/useApiCall";
 import { CallStatus, EmptyState, FormProblem } from "../../components/cdr-location/ApiStatus";
-import { OverlapTimeline, SiteScatter, type ScatterSite } from "../../components/cdr-location/AnalysisParts";
+import { OverlapTimeline } from "../../components/cdr-location/AnalysisParts";
+import { LazyMapShell } from "../../components/cdr-location/map/LazyMapShell";
+import { startBasemap } from "../../components/cdr-location/map/openMap";
+import type { MapLabel, MapPoint } from "../../components/cdr-location/map/MapShell";
 import { useActiveNumbers } from "../../components/cdr-location/activeNumbers";
 import { asArray, coords, duration, eventTime, ruleLabel, shortRef, text } from "../../components/cdr-location/format";
 import { EntityFields, PeriodFields, SafeForm, entityBody, entityProblem, newEntity, periodBody, recentPeriod, type EntityDraft, type PeriodDraft } from "../../components/cdr-location/forms";
@@ -102,9 +105,12 @@ export function CoLocationScreen({ caseId, fetchImpl }: { caseId: string; fetchI
   const data = call.state.status === "success" ? call.state.envelope.data : null;
   const occasions = asArray<Occasion>(data?.occasions);
   const towers = useMemo(() => sharedTowers(occasions), [occasions]);
-  const scatter: ScatterSite[] = towers
-    .filter((t) => typeof t.latitude === "number" && typeof t.longitude === "number")
-    .map((t) => ({ id: t.key, latitude: t.latitude as number, longitude: t.longitude as number, label: t.name, count: t.occasions }));
+  const located = towers.filter((t) => typeof t.latitude === "number" && typeof t.longitude === "number");
+  const mapPoints: MapPoint[] = located.map((t) => ({ id: t.key, latitude: t.latitude as number, longitude: t.longitude as number }));
+  const mapLabels: MapLabel[] = located.map((t) => ({
+    id: t.key, latitude: t.latitude as number, longitude: t.longitude as number, kind: "tower",
+    text: `${t.name} · ${t.occasions} occasion${t.occasions === 1 ? "" : "s"}`,
+  }));
   const overlap = occasions
     .filter((o) => typeof o.a?.time === "string" && typeof o.b?.time === "string")
     .map((o, i) => ({ key: `${o.key ?? i}-${i}`, a: o.a?.time as string, b: o.b?.time as string, delta: o.delta_seconds }));
@@ -198,7 +204,14 @@ export function CoLocationScreen({ caseId, fetchImpl }: { caseId: string; fetchI
               <div className="viz-grid">
                 <section className="panel" aria-label="Shared tower map">
                   <h3>Shared tower map</h3>
-                  <SiteScatter sites={scatter} caption="Sites where both subjects were recorded within the window" />
+                  <div className="analysis-map" data-viz="shared-tower-map" data-sites={mapPoints.length}>
+                    {mapPoints.length ? (
+                      <LazyMapShell basemap={startBasemap()} points={mapPoints} labels={mapLabels} fit />
+                    ) : (
+                      <p className="hint">No located site to draw.</p>
+                    )}
+                  </div>
+                  <p className="hint">Sites where both subjects were recorded within the window. Positions are approximate serving-tower sites, not device positions.</p>
                 </section>
                 <section className="panel" aria-label="Overlap timeline">
                   <h3>Overlap timeline</h3>

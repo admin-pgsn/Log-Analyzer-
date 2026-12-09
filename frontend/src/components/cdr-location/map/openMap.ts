@@ -101,3 +101,8 @@ export async function readOpenTowerFile(file: File): Promise<string> {
   }
   return file.text();
 }
+
+/** Base map every CDR map starts with: the real OpenStreetMap map when the build enables it (VITE_D3_OSM_DEFAULT=on), else the offline style. */
+export function startBasemap(): "osm" | "default" {
+  return osmByDefault() ? "osm" : "default";
+}

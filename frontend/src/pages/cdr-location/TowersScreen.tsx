@@ -18,7 +18,7 @@ import { asArray, asRecord, batchCountsText, batchStatusText, coords, isRef, isU
 import { SafeForm, toIsoWithOffset } from "../../components/cdr-location/forms";
 import { ServerNotices, ServingTowerNotice } from "../../components/cdr-location/Notices";
 import { LazyMapShell } from "../../components/cdr-location/map/LazyMapShell";
-import { osmByDefault } from "../../components/cdr-location/map/openMap";
+import { startBasemap } from "../../components/cdr-location/map/openMap";
 import type { MapPoint } from "../../components/cdr-location/map/MapShell";
 
 const API = "/api/cdr/towers";
@@ -1136,7 +1136,7 @@ function RegisterPanel({ fetchImpl }: { fetchImpl?: FetchLike }) {
             Tower versions of this page with coordinates ({towerPoints(items).length} of {items.length}); click a point for
             details.
           </p>
-          <LazyMapShell basemap={osmByDefault() ? "osm" : "default"} points={towerPoints(items)} onSelect={setSelected} fit />
+          <LazyMapShell basemap={startBasemap()} points={towerPoints(items)} onSelect={setSelected} fit />
         </section>
       )}
       {selected && (

@@ -20,6 +20,7 @@ import { useCaseId } from "../../app/cdr-location/CaseContext";
 import { CallStatus, EmptyState } from "../../components/cdr-location/ApiStatus";
 import { asArray, text } from "../../components/cdr-location/format";
 import { Icon } from "../../components/cdr-location/Icon";
+import { startBasemap } from "../../components/cdr-location/map/openMap";
 import { LazyMapShell } from "../../components/cdr-location/map/LazyMapShell";
 import type { MapPoint } from "../../components/cdr-location/map/MapShell";
 
@@ -112,7 +113,7 @@ export function CaseDashboard({ fetchImpl }: { fetchImpl?: FetchLike }) {
           {towerRows && points.length === 0 && <EmptyState>No located towers in the tower master data.</EmptyState>}
           {points.length > 0 && (
             <div className="dash-map" data-dash-map>
-              <LazyMapShell points={points} fit />
+              <LazyMapShell basemap={startBasemap()} points={points} fit />
             </div>
           )}
           <p className="dash-links">

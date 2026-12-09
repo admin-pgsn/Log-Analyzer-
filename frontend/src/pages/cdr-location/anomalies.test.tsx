@@ -46,7 +46,8 @@ describePostScreen({
     expect(container.querySelector("[data-section='rules-pending']")?.textContent).not.toMatch(/PENDING|DR-18/);
     expect(container.querySelector("[data-section='how-checked'] [data-notice='thresholds-pending']")).not.toBeNull();
     expect(container.querySelector("[data-notice='indicator']")).not.toBeNull(); // with the result
-    expect(container.querySelector("[data-section='anomaly-summary']")?.textContent).toMatch(/1 finding · 20 records checked · 2 rules ran · 2 movement checks not run/);
+    expect(container.querySelector("[data-section='anomaly-summary']")?.textContent).toMatch(/^20 records checked · 1 problem found$/);
+    expect(container.querySelector("[data-section='pending-hint']")).not.toBeNull();
     expect(container.querySelector("[data-section='stats']")).toBeNull();
     expect(container.querySelector(".finding details.why")).not.toBeNull();
     expect(container.textContent).toContain("location-v1");
@@ -55,6 +56,6 @@ describePostScreen({
     expect(labels.some((h) => /severity|confidence|score/i.test(h))).toBe(false); // none is approved, none is shown
   },
   empty: envelope({ ...DATA, findings: [] }, LOCATION_META),
-  emptyText: /No data-quality findings/,
+  emptyText: /No problems found/,
   notices: [],
 });
