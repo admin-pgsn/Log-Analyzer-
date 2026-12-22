@@ -45,6 +45,7 @@ const MyProfilePage = lazy(() => import('./kh/pages/MyProfilePage').then((m) => 
 const AccountPage = lazy(() => import('./kh/pages/AccountPage').then((m) => ({ default: m.AccountPage })))
 const CDRPage = lazy(() => import('./kh/pages/CDRPage').then((m) => ({ default: m.CDRPage })))
 const IPDRPage = lazy(() => import('./kh/pages/IPDRPage').then((m) => ({ default: m.IPDRPage })))
+const IpdrApprovalsPage = lazy(() => import('./kh/pages/IpdrApprovalsPage').then((m) => ({ default: m.IpdrApprovalsPage })))
 
 const CASE_CREATORS = ['super_admin', 'administrator', 'supervisor', 'investigator']
 // Only supervisors and administrators may register a case.
@@ -111,6 +112,14 @@ export function App() {
           <Route path="account" element={<AccountPage />} />
           <Route path="cdr" element={<CDRPage />} />
           <Route path="ipdr" element={<IPDRPage />} />
+          <Route
+            path="ipdr-approvals"
+            element={
+              <RequireOrgRole roles={['super_admin', 'administrator', 'supervisor', 'investigator', 'sub_investigator', 'analyst', 'viewer']}>
+                <IpdrApprovalsPage />
+              </RequireOrgRole>
+            }
+          />
           <Route path="profile" element={<MyProfilePage />} />
           <Route
             path="people"

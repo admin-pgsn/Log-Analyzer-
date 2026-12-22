@@ -152,6 +152,21 @@ def find_officer(session: Session, actor: User, officer_number: str) -> OfficerR
 # ---------------------------------------------------------------- accounts
 
 
+def _one_supervisor_per_station(session: Session, role: OrgRole, station_list, except_user_id=None) -> None:
+    """A station has one Supervisor (owner decision 2026-12-17): the Supervisor approves the station's IPDR reports."""
+    if role != OrgRole.SUPERVISOR:
+        return
+    for station in station_list:
+        query = (select(User).join(UserStation, UserStation.user_id == User.id)
+                 .where(UserStation.station_id == station.id, UserStation.revoked_at.is_(None),
+                        User.org_role == OrgRole.SUPERVISOR.value, User.is_active.is_(True)))
+        if except_user_id is not None:
+            query = query.where(User.id != except_user_id)
+        existing = session.scalars(query).first()
+        if existing is not None:
+            raise Conflict(f"Station {station.code} already has a Supervisor ({existing.display_name}). A station can have only one.")
+
+
 def create_account(session: Session, actor: User, *, officer_number: str, username: str, display_name: str, role: str,
                    clearance: str, password: str | None = None, extra_station_ids: Iterable[uuid.UUID] = ()) -> CreatedAccount:
     """Make the account of a registered officer. `extra_station_ids` is for an Administrator, who may have several stations.
@@ -192,6 +207,7 @@ def create_account(session: Session, actor: User, *, officer_number: str, userna
     if level.value not in sensitivities_up_to(actor.clearance):
         raise Forbidden("You can't give an account a clearance above your own")
 
+    _one_supervisor_per_station(session, new_role, stations)
     temporary = password is None
     password = password or new_temporary_password()
     user = create_user(session, username, display_name, password, INTELLIGENCE_ROLE.get(new_role, Role.ANALYST), level, new_role,
@@ -301,6 +317,8 @@ def change_role(session: Session, actor: User, user: User, new_role: str, reason
         officer = session.get(OfficerRegistry, user.officer_id)
         if RANK[target] > RANK[OrgRole(officer.highest_role)]:
             raise Forbidden(f"The register allows officer {officer.officer_number} at most the role {_label(OrgRole(officer.highest_role))}")
+    _one_supervisor_per_station(session, target, [s for s in (session.get(PoliceStation, sid) for sid in mine) if s is not None],
+                                except_user_id=user.id)
     user.org_role = target.value
     user.org_role_since = dt.datetime.now(dt.UTC)  # the real clock: a database transaction's now() doesn't move
     _event(session, actor, user, AuthorizationChange.ROLE_CHANGED, old.value, target.value, reason)

@@ -69,7 +69,7 @@ describe("MapShell", () => {
     const options = maplibre.instances[0].options as Record<string, unknown>;
     expect(options.style).toBe(EMPTY_STYLE);
     expect(options.attributionControl).toBe(false);
-    expect(container.querySelector("[data-notice='approximate-location']")).not.toBeNull();
+    expect(container.querySelector("[data-notice='approximate-location']")).toBeNull(); // removed at the owner's request
     maplibre.instances[0].handlers.load();
     await waitFor(() =>
       expect(container.querySelector("[data-map-status]")?.getAttribute("data-map-status")).toBe(

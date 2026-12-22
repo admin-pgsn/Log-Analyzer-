@@ -85,7 +85,7 @@ describe("Location anomalies – visual result", () => {
     expect(c.querySelector("details.as-table [data-section='instances-LA-01']")?.textContent).toContain("378 km/h");
     expect(c.querySelector("article[data-rule='LA-02']")).toBeNull();
     expect(c.querySelector("[data-section='clear-checks']")?.textContent).toContain("Rapid tower change");
-    expect(c.querySelector("[data-section='how-checked'] [data-notice='indicator']")).not.toBeNull(); // folded, still there
+    expect(c.querySelector("[data-notice='indicator']")).toBeNull(); // removed at the owner's request
     const labels = Array.from(c.querySelectorAll("th, dt, .chip, .tile-kind")).map((n) => n.textContent ?? "");
     expect(labels.some((h) => /severity|confidence|score/i.test(h))).toBe(false);
   });

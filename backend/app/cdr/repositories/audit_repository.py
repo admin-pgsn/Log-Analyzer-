@@ -59,3 +59,11 @@ def count_case_actions(conn: psycopg.Connection, case_id: str, action_type: str)
     with conn.cursor() as cur:
         cur.execute("SELECT COUNT(*) FROM audit_events WHERE case_id = %s AND action_type = %s", (case_id, action_type))
         return int(cur.fetchone()[0])
+
+
+def case_report_exports(conn: psycopg.Connection, case_id: str, action_type: str, limit: int = 200) -> list[dict]:
+    """The case's analysis reports as the audit trail recorded them (newest first): when, by whom, file name and format."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT occurred_at, analyst_id, parameters FROM audit_events WHERE case_id = %s AND action_type = %s "
+                    "AND outcome = 'success' ORDER BY occurred_at DESC LIMIT %s", (case_id, action_type, limit))
+        return [{"occurred_at": r[0], "analyst_id": r[1], "parameters": r[2] or {}} for r in cur.fetchall()]

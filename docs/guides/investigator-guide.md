@@ -172,6 +172,8 @@ In **Reports**, choose **Generate a signed PDF** and say what the report is for.
 
 It is recorded and kept write-once as a new version of the case's report. A download link works once. Later work is not in an earlier report.
 
+A new report **waits for approval** before it can be downloaded, like IPDR reports (see section 14): the purpose you give is what the approver reads. Until it is approved the report shows *Waiting for approval* and has no PDF button. Analysts and Viewers cannot generate reports; they download approved ones.
+
 ![A signed report](img/11-signed-report.png)
 
 Anyone who receives a copy can check it under **Check a report file**: upload it, and the page says whether it is exactly the report Knight Hawk generated. Changing even one byte makes the check fail. A report records what the case held at that entry; it is **not automatically admissible in court**.
@@ -205,7 +207,26 @@ A supervisor sees every case they supervise (**My cases** → **All cases I can 
 
 If two-step verification is required in your organisation, sealing, hand-overs, legal holds and status decisions need a login that used a code.
 
-## 14. Questions
+## 14. IPDR, CDR and Case reports: asking for approval
+
+A report is **requested**, then approved by someone else, and only then can it be downloaded. This applies to signed IPDR reports, CDR reports (analysis and location reports) and Case reports.
+
+1. In **IPDR Analysis → Exports**, fill the form and choose **Request signed report**. The Exports list (Created, By, Recipient, Status) shows its **Status**: *Waiting for approval*.
+2. The Supervisor or Administrator of the case's station (or a Super Admin) gets a notice and approves or rejects it. A Supervisor's own report is approved by a Super Admin.
+3. You get a notice when it is decided. Open **Report approvals** in the menu: **My requests** shows the status; once approved, **Download** (the server checks the report's signature and files on every download, so there is no separate Verify step).
+4. If it was **rejected**, the reason is shown. Use **Fix and send again** (with a note) or request a new report.
+
+**CDR reports.** In **CDR Analysis → Reports**, both tabs (Analysis report, Location reports) ask **Why is this report needed?** and have the button **Create and send for approval**. Under the form, **Exports for <case>** lists every report of the case: Created, By, Format and Status (*Waiting for approval*, *Approved by …*, *Rejected: reason (by …)*). Download approved reports from **Report approvals**.
+
+**Case reports.** In a case's **Reports** tab, **Generate and send for approval**; the PDF button appears once it is approved.
+
+On **Report approvals** the Report column says **IPDR REPORT**, **CDR REPORT** or **CASE REPORT**, and the downloaded file is named the same way, for example `KH-2026-0007-CDR-REPORT-0001-v1.pdf`.
+
+Analysts and Viewers cannot request reports; **Report approvals → Approved reports** lists the approved ones they may download. A supervisor decides under **Waiting for my decision** (Review, Approve, Reject with a reason); nobody approves their own request.
+
+**Automatic logout.** After 6 minutes without using the computer you are logged out of Knight Hawk (only Knight Hawk). A 1:00 countdown appears at the top right for the last minute; moving the mouse or pressing a key hides it. A running upload keeps you logged in. The first time, the browser may ask to "know when you're actively using your device": allow it, so that working in another tab or program also counts as activity.
+
+## 15. Questions
 
 | Question | Answer |
 |---|---|

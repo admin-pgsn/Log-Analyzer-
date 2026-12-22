@@ -36,8 +36,8 @@ describePostScreen({
   assertSuccess: (container) => {
     expect(screen.getByText("REC-5")).toBeTruthy();
     expect(container.textContent).toContain("Towers in area: 4");
-    // the notice that qualifies a location result is shown with the result, not above the form
-    expect(container.querySelector("[data-notice='serving-tower']")).not.toBeNull();
+    // the explanatory notices were removed from this screen at the owner's request
+    expect(container.querySelector("[data-notice='serving-tower']")).toBeNull();
   },
   empty: envelope([], { ...LOCATION_META, towers_in_area: 0, total: 0 }, { limit: 100, next_cursor: null }),
   emptyText: /Nothing found in this area/,

@@ -108,6 +108,7 @@ class ReportService:
             declared_media_type=MEDIA_TYPES[fmt],
         )
         final = self._store.finalize(staged.file_id, actor=actor)
+        self.last_content = content  # report approvals (2026-12-22): the route keeps a copy with the approval request
         with self._sessions.begin() as session:
             append_custody_event(
                 session,

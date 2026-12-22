@@ -1,5 +1,5 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { envelope, mockApi } from "../../test/cdr-location/mockApi";
 import { AuditScreen } from "./AuditScreen";
@@ -67,26 +67,15 @@ describe("Evidence hash comparison", () => {
 describe("Reports live preview", () => {
   const ID = "33333333-4444-4555-8666-777777777777";
   const LIST = /\/reports$/;
-  it("previews a stored PDF through the content API; xlsx is not previewed", async () => {
-    Object.assign(URL, { createObjectURL: vi.fn(() => "blob:pv"), revokeObjectURL: vi.fn() });
-    onTestFinished(() => {
-      delete (URL as unknown as Record<string, unknown>).createObjectURL;
-      delete (URL as unknown as Record<string, unknown>).revokeObjectURL;
-    });
+  it("the history is a plain Exports list: no preview, no file is fetched (reports are downloaded from Report approvals)", async () => {
     const api = mockApi([
-      { match: /\/content$/, raw: "%PDF-1.4" },
       { match: LIST, method: "GET", body: envelope([{ report_id: ID, format: "pdf", size_bytes: 10, content_sha256: "ab".repeat(32), certified: false }, { report_id: "33333333-4444-4555-8666-777777777778", format: "xlsx", certified: false }]) },
     ]);
     const { container } = render(<ReportsScreen caseId="SAMPLE-CASE-001" fetchImpl={api.fetchImpl} />);
-    await screen.findAllByRole("button", { name: "Preview" });
-    expect(container.querySelector(".report-preview")).toBeNull(); // no empty preview box before a report is chosen
+    await screen.findByText("Excel");
+    expect(screen.queryByRole("button", { name: "Preview" })).toBeNull();
+    expect(container.querySelector(".report-preview")).toBeNull();
     expect(api.calls.some((c) => c.url.endsWith("/content"))).toBe(false);
-    fireEvent.click((await screen.findAllByRole("button", { name: "Preview" }))[0]);
-    fireEvent.click(screen.getByRole("button", { name: "Preview report" }));
-    await waitFor(() => expect(container.querySelector("iframe.report-frame")?.getAttribute("src")).toBe("blob:pv"));
-    fireEvent.click(screen.getAllByRole("button", { name: "Preview" })[1]);
-    fireEvent.click(screen.getByRole("button", { name: "Preview report" }));
-    expect(await screen.findByText(/Preview is available for PDF reports only/)).toBeTruthy();
   });
 });
 

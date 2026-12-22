@@ -12,7 +12,7 @@ import { CallStatus, EmptyState, FormProblem } from "../../components/cdr-locati
 import { asArray, coords, counts, generatedAt, text, unlocatedReason } from "../../components/cdr-location/format";
 import { EntityFields, PeriodFields, SafeForm, entityBody, entityProblem, periodBody, recentPeriod, type EntityDraft, type PeriodDraft } from "../../components/cdr-location/forms";
 import { MovementSummary, type MovementLike } from "../../components/cdr-location/MovementSummary";
-import { MapDataUnavailableNotice, PartialNotice, ServerNotices } from "../../components/cdr-location/Notices";
+import { MapDataUnavailableNotice, PartialNotice } from "../../components/cdr-location/Notices";
 import { parseTowerKey, towerLabel } from "../../components/cdr-location/towerKey";
 import { casePath } from "../../app/cdr-location/routes";
 import { LazyMapShell } from "../../components/cdr-location/map/LazyMapShell";
@@ -259,8 +259,6 @@ export function LocationMapScreen({ caseId, fetchImpl, autoLoad = false }: { cas
       <CallStatus state={moveCall.state} />
       {call.state.status === "success" && (
         <div className="result-meta">
-          {/* the server's own location notice repeats the one on the map; only its disclaimer is shown */}
-          <ServerNotices meta={{ disclaimer: call.state.envelope.meta?.disclaimer }} />
           <PartialNotice partial={data?.partial} />
         </div>
       )}

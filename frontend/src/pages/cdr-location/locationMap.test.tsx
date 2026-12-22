@@ -105,8 +105,8 @@ describePostScreen({
   },
   empty: envelope({ ...DATA, towers: [], sites: [], unlocated: {} }, LOCATION_META),
   emptyText: /No located tower sites/,
-  // the separate "serving-tower" notice was merged into the map shell's approximate-location notice (map page clean-up 2026-11-17)
-  notices: ["map-data-unavailable", "approximate-location"],
+  // the approximate-location notice was removed from the map at the owner's request
+  notices: ["map-data-unavailable"],
 });
 
 describe("LocationMapScreen map integration", () => {
@@ -195,7 +195,7 @@ describe("LocationMapScreen clean layout (2026-11-17)", () => {
     expect(line).toMatch(/1 tower site · 9 records · 4 not placed on the map/);
     expect(container.querySelector("[data-section='stats']")).toBeNull();
     expect(container.textContent).not.toMatch(/Tower versions|Records without location|server time/);
-    expect(container.querySelectorAll("[data-notice='approximate-location'], [data-notice='serving-tower']")).toHaveLength(1);
+    expect(container.querySelectorAll("[data-notice='approximate-location'], [data-notice='serving-tower']")).toHaveLength(0);
     expect(container.querySelector(".generated")?.textContent).toMatch(/^Generated at \d{2} \w{3} \d{4}, \d{2}:\d{2}/);
     expect(container.querySelector(".generated")?.textContent).not.toMatch(/\d{2}:\d{2}:\d{2}|\.\d{3,}/); // no seconds, no raw ISO
   });

@@ -18,7 +18,7 @@ import { startBasemap } from "../../components/cdr-location/map/openMap";
 import type { MapLabel, MapPoint } from "../../components/cdr-location/map/MapShell";
 import { asArray, asRecord, duration, eventTime, ruleLabel, shortRef, text } from "../../components/cdr-location/format";
 import { EntityFields, PeriodFields, SafeForm, entityBody, entityProblem, periodBody, recentPeriod, type EntityDraft, type PeriodDraft } from "../../components/cdr-location/forms";
-import { IndicatorDisclaimer, PartialNotice, ServerNotices, ThresholdsPendingNotice, plainNotice } from "../../components/cdr-location/Notices";
+import { PartialNotice, plainNotice } from "../../components/cdr-location/Notices";
 import { Generated, RecordIds, ScreenFrame } from "./common";
 
 type Finding = {
@@ -392,10 +392,6 @@ export function AnomaliesScreen({ caseId, fetchImpl }: { caseId: string; fetchIm
           {/* everything that qualifies the result stays one click away, folded at the bottom */}
           <details className="limits" data-section="how-checked">
             <summary>About these results</summary>
-            <IndicatorDisclaimer />
-            <ServerNotices meta={{ disclaimer: call.state.envelope.meta?.disclaimer }} />
-            {data.notice && <p className="notice">Notice: {plainNotice(data.notice)}</p>}
-            <ThresholdsPendingNotice />
             {Object.keys(asRecord(data.movement_defaults_used)).length > 0 && (
               <p className="notice" data-notice="movement-defaults-used">
                 Default limits used for the movement checks (you left these empty):{" "}

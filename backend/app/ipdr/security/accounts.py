@@ -39,6 +39,8 @@ class Principal:
     mfa_verified: bool = False     # the token was issued after a verified second factor
     mfa_required: bool = False     # one of the user's roles is in MFA_REQUIRED_ROLES
     allowed_cases: frozenset[str] | None = None   # embedded use: only these case refs (None = every case)
+    kh_user: str | None = None     # embedded use: the Knight Hawk username and role of the person (report approvals)
+    kh_role: str | None = None
 
     def may_open(self, case_ref: str | None) -> bool:
         """False when the token was limited by the embedding application to cases that do not include ``case_ref``."""
@@ -61,7 +63,8 @@ def _roles(conn: Connection, user_id: int) -> frozenset[str]:
 
 def load_principal(conn: Connection, user_id: int, issued_at: datetime, *, mfa: bool = False,
                    required_roles: frozenset[str] = frozenset(),
-                   allowed_cases: frozenset[str] | None = None) -> Principal | None:
+                   allowed_cases: frozenset[str] | None = None, kh_user: str | None = None,
+                   kh_role: str | None = None) -> Principal | None:
     """Current state of a token's user, or None when the token must no longer be accepted."""
     u = conn.execute(text("SELECT id, username, full_name, is_active, password_changed_at, mfa_enabled_at "
                           "FROM app_user WHERE id = :u"), {"u": user_id}).first()
@@ -73,7 +76,7 @@ def load_principal(conn: Connection, user_id: int, issued_at: datetime, *, mfa: 
     enabled = u.mfa_enabled_at is not None
     return Principal(u.id, u.username, u.full_name, roles, permissions_for(roles), mfa_enabled=enabled,
                      mfa_verified=mfa and enabled, mfa_required=bool(roles & required_roles),
-                     allowed_cases=allowed_cases)
+                     allowed_cases=allowed_cases, kh_user=kh_user, kh_role=kh_role)
 
 
 # ------------------------------------------------------------------ users

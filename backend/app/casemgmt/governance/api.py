@@ -9,7 +9,7 @@ import uuid
 from typing import Annotated
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, File, Path, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Path, UploadFile, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import func, select
 
@@ -18,12 +18,14 @@ from app.casemgmt import queries
 from app.casemgmt import schemas as s
 from app.casemgmt.access import get_family, require_super_admin
 from app.casemgmt.api import Audit, Audited, DbSession, IdempotencyKeyHeader
-from app.casemgmt.errors import NotVisible
+from app.casemgmt.errors import Forbidden, NotVisible
 from app.casemgmt.governance import audit_chain, holds, jobs, other_reports, reports, retention
 from app.casemgmt.idempotency import Once
 from app.casemgmt.models import AuditCheckpoint
 from app.casemgmt.storage import EvidenceStore, get_evidence_store
 from app.core.config import get_settings
+from app.ipdr.exports import approval as approval_rules
+from app.report_approvals import service as approvals
 from app.db.models import AuditEvent, User
 
 router = APIRouter(prefix="/v1", tags=["case management: reports and governance"])
@@ -48,13 +50,36 @@ def generate_report(case_id: uuid.UUID, body: s.ReportCreate, user: CurrentUser,
             return previous
         family = get_family(db, user, case_id)
         event.target_id = family.display_id
+        role = _org_role(user)
+        if not approval_rules.may_request(role):  # report approvals (2026-12-22): as for IPDR reports
+            raise Forbidden("Your role can download approved reports but cannot create them")
         made = reports.generate(db, user, family, store, report_type=body.report_type, purpose=body.purpose)
-        result = {"entry": made["entry"].seq, "report": reports.export_view(db, made["export"])}
+        export = made["export"]
+        approvals.register(db, kind=export.report_type, case_ref=family.display_id, ref_id=str(export.id), fmt="pdf",
+                           media_type="application/pdf", sha256=export.sha256, size_bytes=export.size_bytes,
+                           justification=export.purpose, user=user.username, role=role,
+                           name=reports.export_view(db, export)["file_name"])
+        result = {"entry": made["entry"].seq, "report": reports.export_view(db, export)}
         once.save(status.HTTP_201_CREATED, s.ReportGenerated, result)
         event.write(report=made["artifact"].display_id, version=made["version"].version_number, sha256=made["export"].sha256,
                     as_of_entry=made["export"].subject_entry_seq, pages=made["export"].page_count,
-                    withheld=made["export"].withheld_entries)
+                    withheld=made["export"].withheld_entries, approval=result["report"]["approval_status"])
+    if result["report"]["approval_status"] == "pending":
+        approvals.notify_requested(family.display_id, user.username, _org_role(user), str(made["export"].id),
+                                   approvals.LABEL[made["export"].report_type])
     return result
+
+
+def _org_role(user: User) -> str:
+    return str(getattr(user.org_role, "value", user.org_role) or "viewer")
+
+
+def _released(db, user: User, export) -> None:
+    """Report approvals (2026-12-22): a case report is downloaded only once approved (a report made before has no request)."""
+    try:
+        approvals.require_released(db, (approvals.CASE_REPORT, approvals.EVIDENCE_REGISTER), str(export.id), _org_role(user))
+    except HTTPException as refused:
+        raise Forbidden(refused.detail) from None
 
 
 @router.get("/cases/{case_id}/reports", response_model=s.ReportsView)
@@ -82,6 +107,7 @@ def report_detail(export_id: uuid.UUID, user: CurrentUser, db: DbSession, audit:
 def report_download_link(export_id: uuid.UUID, user: CurrentUser, db: DbSession, audit: Audit) -> dict:
     with Audited(db, audit, user, "cm.report.download_link", "cm_report", export_id) as event:
         export = reports.visible_export(db, user, export_id)
+        _released(db, user, export)
         token, expires = reports.issue_download_token(user, export)
         event.read(expires_at=expires.isoformat())
     return {"url": f"/api/v1/report-downloads/{token}", "expires_at": expires}
@@ -101,6 +127,7 @@ def report_download(token: Annotated[str, Path(max_length=2000)], db: DbSession,
     with Audited(db, audit, user, "cm.report.downloaded", "cm_report", claims["rep"] if claims else None) as event:
         if claims is None or user is None or not user.is_active:
             raise NotVisible()
+        _released(db, user, reports.visible_export(db, user, claims["rep"]))
         export = reports.prepare_download(db, store, user, claims)
         file_name = reports.export_view(db, export)["file_name"] or "report.pdf"
         key, size = export.storage_key, export.size_bytes

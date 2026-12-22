@@ -5,7 +5,6 @@
  */
 import { lazy, Suspense } from "react";
 
-import { ApproximateLocationNotice } from "../Notices";
 import type { MapShellProps } from "./MapShell";
 
 const MapShell = lazy(() => import("./MapShell").then((module) => ({ default: module.MapShell })));
@@ -15,7 +14,6 @@ export function LazyMapShell(props: MapShellProps) {
     <Suspense
       fallback={
         <section className="map-shell" data-map-status="loading">
-          <ApproximateLocationNotice />
           <p className="map-status">Loading the offline map…</p>
         </section>
       }

@@ -76,7 +76,7 @@ describe("TowersScreen", () => {
     const { container } = render(<TowersScreen fetchImpl={api.fetchImpl} />);
     expect(await screen.findByText("PENDING REVIEW (awaiting_release)")).toBeTruthy();
     expect(await screen.findByText("SAMPLE Site Alpha")).toBeTruthy();
-    expect(container.querySelector("[data-notice='serving-tower']")).not.toBeNull();
+    expect(container.querySelector("[data-notice='serving-tower']")).toBeNull(); // removed at the owner's request
     expect(container.textContent).toContain("CSV or XLSX, up to 20 MB");
   });
 

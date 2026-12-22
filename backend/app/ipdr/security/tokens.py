@@ -32,11 +32,14 @@ class TokenInfo(NamedTuple):
     issued_at: datetime
     mfa: bool                     # the second factor was verified for this token
     cases: tuple[str, ...] | None = None   # case refs this token is limited to (None = not limited)
+    kh_user: str | None = None             # embedded use: the Knight Hawk username and role of the person (approvals)
+    kh_role: str | None = None
 
 
 class AuthProvider(Protocol):
     def issue(self, user_id: int, *, mfa: bool = False, purpose: str = "access",
-              cases: list[str] | None = None) -> tuple[str, int]:
+              cases: list[str] | None = None, ttl_minutes: int | None = None,
+              kh_user: str | None = None, kh_role: str | None = None) -> tuple[str, int]:
         ...
 
     def validate(self, token: str, *, purpose: str = "access") -> TokenInfo:
@@ -51,15 +54,18 @@ class LocalJwtProvider:
         self._secret, self._ttl = secret, timedelta(minutes=ttl_minutes)
 
     def issue(self, user_id: int, *, mfa: bool = False, purpose: str = "access",
-              cases: list[str] | None = None) -> tuple[str, int]:
+              cases: list[str] | None = None, ttl_minutes: int | None = None,
+              kh_user: str | None = None, kh_role: str | None = None) -> tuple[str, int]:
         if purpose not in PURPOSES:
             raise ValueError(f"unknown token purpose {purpose!r}")
         now = datetime.now(timezone.utc)
-        ttl = MFA_STEP_TTL if purpose == "mfa" else self._ttl
+        ttl = MFA_STEP_TTL if purpose == "mfa" else (timedelta(minutes=ttl_minutes) if ttl_minutes else self._ttl)
         claims = {"sub": str(user_id), "iss": ISSUER, "iat": now, "nbf": now, "exp": now + ttl,
                   "jti": uuid.uuid4().hex, "pur": purpose, "amr": ["pwd", "otp"] if mfa else ["pwd"]}
         if cases is not None:             # the embedding application limits this token to these cases (may be empty)
             claims["cs"] = sorted(set(cases))
+        if kh_user and kh_role:           # who the embedding application's user is (report approvals)
+            claims["khu"], claims["khr"] = kh_user[:64], kh_role[:32]
         return jwt.encode(claims, self._secret, algorithm=ALGORITHM), int(ttl.total_seconds())
 
     def validate(self, token: str, *, purpose: str = "access") -> TokenInfo:
@@ -72,6 +78,8 @@ class LocalJwtProvider:
             if cases is not None and (not isinstance(cases, list) or not all(isinstance(c, str) for c in cases)):
                 raise ValueError("bad case list")
             return TokenInfo(int(claims["sub"]), datetime.fromtimestamp(claims["iat"], tz=timezone.utc),
-                             "otp" in claims.get("amr", []), None if cases is None else tuple(cases))
+                             "otp" in claims.get("amr", []), None if cases is None else tuple(cases),
+                             claims.get("khu") if isinstance(claims.get("khu"), str) else None,
+                             claims.get("khr") if isinstance(claims.get("khr"), str) else None)
         except (jwt.PyJWTError, ValueError, KeyError, TypeError) as exc:
             raise TokenError(type(exc).__name__) from None

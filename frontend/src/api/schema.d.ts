@@ -6171,6 +6171,8 @@ export interface components {
             /** Sealed */
             sealed: boolean;
             last_check: components["schemas"]["ReportCheckView"] | null;
+            /** Approval Status (report approvals: pending, approved, rejected or deleted; null for a report made before approvals) */
+            approval_status?: string | null;
         };
         /**
          * ReportedByIn

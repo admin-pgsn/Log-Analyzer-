@@ -93,7 +93,8 @@ describe("Audit permission hint and tower-data hint", () => {
     );
     // the map screen loads on open; wait until the load has finished (the approximate-location warning is part of the map)
     const warning = view === "map" ? "approximate-location" : "serving-tower";
-    await waitFor(() => expect(container.querySelector(`[data-notice='${warning}']`)).not.toBeNull());
+    await waitFor(() => expect(container.querySelector(".map-shell")).not.toBeNull());
+    expect(container.querySelector(`[data-notice='${warning}']`)).toBeNull(); // removed at the owner's request
     expect(container.querySelector("[data-notice='tower-data']")).toBeNull();
     expect(container.textContent).not.toContain("Start here: Import towers");
     expect(container.textContent).not.toContain("Open tower file");

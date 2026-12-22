@@ -25,6 +25,7 @@ import { useDisclosure } from '@mantine/hooks'
 import {
   IconActivity,
   IconBell,
+  IconChecklist,
   IconClockHour4,
   IconBriefcase,
   IconFileUpload,
@@ -54,7 +55,7 @@ import { useAuth } from '../auth/useAuth'
 import { Brand } from '../kh/Brand'
 import { UserAvatar } from './UserAvatar'
 import { roleLabel } from '../kh/labels'
-import { tokenStore } from '../api/client'
+import { WARNING_MS, broadcastIdleLogout, msUntilSignOut, onActivity, onIdleLogoutElsewhere } from '../auth/idle'
 import { useLiveNotices, watchFor } from '../kh/live'
 
 interface Item {
@@ -93,30 +94,49 @@ function Section({ title, items, onNavigate }: { title: string; items: Item[]; o
   )
 }
 
+// Who requests or approves IPDR reports (the others only download what was approved).
+const IPDR_REPORT_ROLES = ['super_admin', 'administrator', 'supervisor', 'investigator', 'sub_investigator', 'analyst', 'viewer']
 const CREATORS = ['super_admin', 'administrator', 'supervisor', 'investigator']
 // Only supervisors and administrators may register a case.
 const CASE_REGISTRARS = ['super_admin', 'administrator', 'supervisor']
 
-/** Counts the login's 30 minutes down to 0:00, and signs out by itself when it gets there (no question asked). */
-function SessionTimer({ onExpired }: { onExpired: () => void }) {
-  const [left, setLeft] = useState(() => Math.max(0, (tokenStore.expiresAt() ?? 0) - Date.now()))
+/** Shows the last minute before an inactivity sign-out (1:00 down to 0:00). Any action hides it and restarts the 6 minutes. */
+function IdleTimer({ onExpired }: { onExpired: () => void }) {
+  const [left, setLeft] = useState(() => msUntilSignOut())
   useEffect(() => {
+    let done = false
+    const finish = () => {
+      if (done) return
+      done = true
+      onExpired()
+    }
     const tick = () => {
-      const remaining = Math.max(0, (tokenStore.expiresAt() ?? 0) - Date.now())
+      const remaining = msUntilSignOut()
       setLeft(remaining)
-      if (remaining <= 0) onExpired()
+      if (remaining <= 0) {
+        broadcastIdleLogout() // the other tabs of this browser sign out too
+        finish()
+      }
     }
     tick()
-    const id = window.setInterval(tick, 1000)
-    return () => window.clearInterval(id)
+    const id = window.setInterval(tick, 500)
+    const stopActivity = onActivity(tick)
+    const stopElsewhere = onIdleLogoutElsewhere(finish)
+    document.addEventListener('visibilitychange', tick)
+    return () => {
+      window.clearInterval(id)
+      stopActivity()
+      stopElsewhere()
+      document.removeEventListener('visibilitychange', tick)
+    }
   }, [onExpired])
+  if (left > WARNING_MS) return null
   const total = Math.ceil(left / 1000)
   const text = `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
-  const low = total <= 300
   return (
-    <Tooltip label="Time left in this login. You are signed out automatically at 0:00.">
-      <Group gap={5} wrap="nowrap" px={8} aria-label={`Session time left ${text}`} role="timer"
-        style={{ color: low ? 'var(--mantine-color-red-6)' : undefined, fontVariantNumeric: 'tabular-nums' }}>
+    <Tooltip label="You have been inactive. You will be signed out automatically at 0:00. Move the mouse or press a key to stay signed in.">
+      <Group gap={5} wrap="nowrap" px={8} aria-label={`Inactivity sign-out in ${text}`} role="timer"
+        style={{ color: 'var(--mantine-color-red-6)', fontVariantNumeric: 'tabular-nums' }}>
         <IconClockHour4 size={17} stroke={1.6} />
         <Text size="sm" fw={600} style={{ color: 'inherit' }}>{text}</Text>
       </Group>
@@ -162,6 +182,9 @@ export function AppLayout() {
     ...(hasRole('analyst', 'admin') ? [{ to: '/new', label: 'Compare a new case', icon: icon(<IconFileUpload size={16} />) }] : []),
     { to: '/kh/cdr', label: 'CDR Analysis', icon: icon(<IconPhoneCall size={16} />) },
     { to: '/kh/ipdr', label: 'IPDR Analysis', icon: icon(<IconNetwork size={16} />) },
+    ...(user && IPDR_REPORT_ROLES.includes(user.org_role)
+      ? [{ to: '/kh/ipdr-approvals', label: 'Report approvals', icon: icon(<IconChecklist size={16} />) }]
+      : []),
   ]
 
   return (
@@ -175,7 +198,7 @@ export function AppLayout() {
             </UnstyledButton>
           </Group>
           <Group gap={6} wrap="nowrap">
-            <SessionTimer
+            <IdleTimer
               onExpired={() => {
                 logout()
                 navigate('/login', { replace: true })

@@ -126,6 +126,14 @@ const CUSTODY: Record<string, string> = {
 export const custodyLabel = (v: string) => CUSTODY[v] ?? humanize(v)
 
 /** A notice in one line, and where it leads. */
+/** "an IPDR report", "a CDR report" or "a Case report": the kind a report-approval notice is about (IPDR when not said). */
+function reportName(p: Record<string, unknown>): string {
+  const label = typeof p.report === 'string' ? p.report : 'IPDR REPORT'
+  if (label === 'CDR REPORT') return 'a CDR report'
+  if (label === 'CASE REPORT') return 'a Case report'
+  return 'an IPDR report'
+}
+
 export function describeNotice(n: NotificationOut): { text: string; href: string | null } {
   const p = n.payload as Record<string, unknown>
   const by = typeof p.by === 'string' ? p.by : 'Someone'
@@ -174,6 +182,16 @@ export function describeNotice(n: NotificationOut): { text: string; href: string
       return { text: `The evidence check found ${String(p.changed ?? 0)} changed and ${String(p.missing ?? 0)} missing file(s)`, href: '/kh/admin/evidence' }
     case 'custody.transfer_pending':
       return { text: `${by} is handing ${evidence?.display_id ?? 'an exhibit'} over to you: acknowledge receipt`, href: evidence?.id ? `/kh/evidence/${evidence.id}` : null }
+    case 'ipdr.report_requested':
+      return {
+        text: `${by} ${p.resubmitted ? `sent ${reportName(p)} again` : `asked for ${reportName(p)}`} on ${where || 'a case'}: it waits for your decision`,
+        href: '/kh/ipdr-approvals',
+      }
+    case 'ipdr.report_decided':
+      return {
+        text: `${by} ${p.approved ? 'approved' : 'rejected'} your ${reportName(p).replace(/^an? /, '')} on ${where || 'a case'}${p.approved || !p.reason ? '' : `: ${String(p.reason)}`}`,
+        href: '/kh/ipdr-approvals',
+      }
     default:
       return { text: `${humanize(n.kind)}${where ? ` (${where})` : ''}`, href: caseHref }
   }

@@ -16,7 +16,6 @@ import { useEffect, useRef, useState } from "react";
 
 setWorkerUrl(workerUrl);
 
-import { ApproximateLocationNotice } from "../Notices";
 import { DEMO_INDIA_STYLE, DEMO_MAP_DETAIL, DEMO_MAP_LABEL, demoMapActive } from "./demoMap";
 import { INDIA_CENTER, defaultMapCenter } from "./emptyStyle";
 import { OPEN_TOWER_DETAIL, OSM_DETAIL, OSM_LABEL, OSM_STYLE, type OpenTower } from "./openMap";
@@ -477,7 +476,6 @@ export function MapShell({
 
   return (
     <section className="map-shell" data-map-status={status} data-basemap={osm ? "osm" : demo ? "demo" : MAP_CONFIG.status}>
-      <ApproximateLocationNotice />
       <div className={`map-frame${size === "large" ? " map-large" : ""}`}>
         {osm && (
           <div className="map-demo-banner map-badge" role="note" data-open-map="osm" title={OSM_DETAIL}>

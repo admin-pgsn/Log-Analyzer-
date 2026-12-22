@@ -64,13 +64,12 @@ describePostScreen({
     expect(screen.getByText("1 h 0 s")).toBeTruthy();
     expect(screen.getByText("UNCERTAIN")).toBeTruthy();
     expect(screen.getByText("no_cell_data: 2")).toBeTruthy();
-    expect(container.textContent).toContain("Sequence of serving-tower sites – not a travelled route");
     // No speed is ever computed or displayed.
     expect(container.textContent).not.toMatch(/km\/h|m\/s|speed:/i);
-    expect(container.querySelector("[data-section='limitations']")).not.toBeNull();
-    // the notices that qualify a movement result are shown with the result
-    expect(container.querySelector("[data-notice='route']")).not.toBeNull();
-    expect(container.querySelector("[data-notice='serving-tower']")).not.toBeNull();
+    // the explanatory notices and the limitations box were removed from this screen at the owner's request
+    expect(container.querySelector("[data-section='limitations']")).toBeNull();
+    expect(container.querySelector("[data-notice='route']")).toBeNull();
+    expect(container.querySelector("[data-notice='serving-tower']")).toBeNull();
   },
   empty: envelope({ ...DATA, stays: [], segments: [] }, LOCATION_META),
   emptyText: /No located stays/,

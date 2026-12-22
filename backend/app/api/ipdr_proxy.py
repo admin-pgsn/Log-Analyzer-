@@ -134,7 +134,8 @@ async def get_ipdr_embed_token(
         async with httpx.AsyncClient(transport=transport, base_url="http://localhost", timeout=5.0) as client:
             limited = await client.post(
                 "/ipdr-ui/api/v1/auth/embed-token",
-                json={"secret": secret.get_secret_value(), "cases": kh_case_refs},
+                json={"secret": secret.get_secret_value(), "cases": kh_case_refs,
+                      "kh_user": user.username, "kh_role": str(getattr(user.org_role, "value", user.org_role) or "")},
             )
     except httpx.RequestError:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="IPDR service is unreachable.")

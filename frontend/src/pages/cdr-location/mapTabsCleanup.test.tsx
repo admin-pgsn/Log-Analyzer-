@@ -354,26 +354,17 @@ describe("Reports page (location reports)", () => {
     expect(more.contains(screen.getByLabelText(/Co-location window/))).toBe(true);
   });
 
-  it("history: readable date, size and chips; short hash with the full value one click away; the preview opens only on request", async () => {
+  it("history: the IPDR-style Exports list (created, by, format, status), with no buttons", async () => {
     const api = mockApi([{ match: /\/reports$/, method: "GET", body: envelope([REPORT]) }]);
     const { container } = render(<ReportsScreen caseId="SAMPLE-CASE-001" fetchImpl={api.fetchImpl} />);
-    await screen.findByText("340 KB");
+    await screen.findByText("Exports for SAMPLE-CASE-001");
+    await screen.findByText("Approved");
     const row = container.querySelector("tbody tr") as HTMLElement;
-    expect(row.textContent).toMatch(/17 Nov 2026, \d{2}:\d{2}/);
+    expect(row.textContent).toMatch(/17 Nov 2026, \d{2}:\d{2}:\d{2}/);
     expect(row.textContent).not.toMatch(/473930|348376/);
-    expect(row.textContent).toContain("Final");
-    expect(screen.getByText("Not certified")).toBeTruthy();
-    const hash = row.querySelector("details.hash-fold") as HTMLDetailsElement;
-    expect(hash.open).toBe(false);
-    expect(hash.querySelector("summary")?.textContent).toBe("f9ecc9542b8d…");
-    expect(hash.textContent).toContain(REPORT.content_sha256); // the full value stays in the page
-    expect(Array.from(container.querySelectorAll("th")).map((th) => th.textContent)).toEqual(["Created", "Format", "Status", "Size", "SHA-256", "Integrity", "Actions"]);
-    expect(screen.getByRole("button", { name: "Export with justification…" })).toBeTruthy();
-    expect(container.querySelector(".report-preview")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Preview" }));
-    expect(container.querySelector(".report-preview")).not.toBeNull();
-    expect(container.querySelector(".report-workspace.has-preview")).not.toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Close preview" }));
+    expect(row.textContent).toContain("Approved"); // made before approvals
+    expect(Array.from(container.querySelectorAll("th")).map((th) => th.textContent?.replace(/ \(.*\)$/, ""))).toEqual(["Created", "By", "Format", "Status"]);
+    expect(row.querySelectorAll("button")).toHaveLength(0);
     expect(container.querySelector(".report-preview")).toBeNull();
   });
 });

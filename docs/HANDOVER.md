@@ -95,7 +95,7 @@ README.md                  quick start for developers
 docs/DEPLOYMENT.md         installing and running it (IT)
 docs/HANDOVER.md           this document
 docs/DEVELOPMENT_PLAN.md   the roadmap, every step marked done
-docs/steps/                one guide per step: what, why, files, commands, code, tests, expected output, errors
+docs/steps/                one guide per step (the latest: 18-1 idle logout, 18-2 report approval of IPDR, CDR and Case reports): what, why, files, commands, code, tests, expected output, errors
 docs/DATASET.md            the Supreme Court data: fields, decisions, licence
 backend/                   API, connectors, search, AI, scripts, tests; also its data/ (runtime data, judgments corpus),
                            models/ (the search model) and samples/ (fictional test material)

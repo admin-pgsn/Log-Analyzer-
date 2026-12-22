@@ -28,13 +28,13 @@ Everything below describes the live database `pramod-test-2` (PostgreSQL 14.24) 
 | Size | 56 MB (129 tables, 5 views, 23,744 rows in total) |
 | Extensions | `btree_gist` 1.6, `pg_trgm` 1.6, `plpgsql` 1.0, `postgis` 3.6.4, `vector` 0.8.7 |
 | Schemas | `public` (main application), `cdr` (CDR analysis), `ipdr` (IPDR analysis) |
-| Migration state | main `0029`, IPDR `0025_allow_same_file_in_cases`, CDR import `f3b8a1c6d7e2`, CDR location `0008_tower_india_admin` |
+| Migration state | main `0030` (report approvals, 2026-12-22), IPDR `0026_export_approval`, CDR import `f3b8a1c6d7e2`, CDR location `0008_tower_india_admin` |
 
 | Schema | Tables and views | Rows now | Size | What it is for |
 |---|---:|---:|---:|---|
 | `public` | 61 | 15,386 | 27 MB | Accounts, organisation, case management (cases, team, history, evidence, reports, audit), integrations, and the similar-case search library. Also PostGIS system objects. |
 | `cdr` | 30 | 4,558 | 5152 kB | CDR analysis: imports, call records, custody, audit, tower master data, location findings. |
-| `ipdr` | 28 (+15 daily partitions) | 3,800 | 6152 kB | IPDR analysis: operators, uploads, internet sessions, NAT and AAA logs, subscriber data, threat intelligence, anomalies, signed exports, audit ledger. |
+| `ipdr` | 29 (+15 daily partitions) | 3,800 | 6152 kB | IPDR analysis: operators, uploads, internet sessions, NAT and AAA logs, subscriber data, threat intelligence, anomalies, signed exports, audit ledger. |
 
 Before the CDR merge, the CDR module used four extra schemas (`cdr_d1`, `cdr_contract`, `cdr_audit`, `cdr_d3`). They were merged into the one `cdr` schema by migration 0029 and the startup provisioning; no data was copied or lost (113 tables matched by row count and checksum). A dump taken just before is `backups/pramod-test-2_BEFORE-CDR-MERGE_*.dump` (not in git).
 
@@ -48,11 +48,12 @@ Before the CDR merge, the CDR module used four extra schemas (`cdr_d1`, `cdr_con
 - **Report check.** "Check a report file" hashes an uploaded PDF and looks for it in `public.report_exports` (case reports), `ipdr.exports.files` (IPDR export PDFs), `cdr.audit_events` (CDR analysis reports, action `report.export`) and `cdr.d3_file_object` (CDR location reports). Each check is recorded in `public.report_verifications`.
 - **Logins (roles).** `cdr_contract_reader`, `cdr_it_audit_r`, `cdr_it_audit_w`, `cdr_it_d2`, `cdr_it_migrator`, `cdr_it_reader`, `cm_runtime`, `d3_app`, `d3_owner`, `ipdr_app`, `ipdr_owner`, and the server's admin login (name in `.env`). The application connects with the login set in `.env` (`POSTGRES_USER`), or with one optional single login set by `KH_DB_USER` / `KH_DB_PASSWORD`; the per-module logins are used by their modules where configured. Passwords are never stored in this repository.
 - **Programmed objects.** 101 triggers on 75 tables (append-only and status-only guards, chain checks) and functions in `public` (PostGIS and Knight Hawk), `cdr` (23) and `ipdr` (10).
-- **File naming.** PDFs are saved as `<case>-<kind>-<number>-v1.pdf`: `RPT` case report, `IPDR` export PDF, `CDR` analysis report, `CDRL` location report (for example `KH-2026-0007-IPDR-0001-v1.pdf`).
+- **File naming.** PDFs are saved as `<case>-<kind>-<number>-v1.pdf`. Since 2026-12-22 the kinds are `CASE-REPORT` (case report), `IPDR-REPORT` (IPDR export PDF), `CDR-REPORT` (analysis report) and `CDR-LOCATION-REPORT` (location report), for example `KH-2026-0007-IPDR-REPORT-0001-v1.pdf`. Earlier reports keep their old names (`RPT`, `IPDR`, `CDR`, `CDRL`).
+- **Report approvals.** IPDR reports are approved in `ipdr.export_approvals`, and CDR and Case reports in `public.report_approvals` and `public.report_approval_events`. A report is downloadable only once approved; one with no approval record predates the rule and counts as approved.
 
 ## 3. Schema `public` (main application)
 
-Migrations: `backend/alembic/versions` (head `0029`).
+Migrations: `backend/alembic/versions` (head `0030`).
 
 #### Organisation, people and access
 
@@ -111,6 +112,8 @@ Migrations: `backend/alembic/versions` (head `0029`).
 | `report_exports` | 1 | A PDF report generated for a case as of one history entry: the file's SHA-256 and where it is kept. Append-only: rows are never edited or deleted. |
 | `report_verifications` | 17 | A check of a report file against its recorded hash: the stored copy, or a copy someone submitted. Append-only: rows are never edited or deleted. |
 | `report_downloads` | 1 | A report file handed out through a one-time link: the export log. Append-only: rows are never edited or deleted. |
+| `report_approvals` | new | A requested CDR or Case report (2026-12-22): module, kind, case, the report it stands for (or, for a CDR report, a copy of the file), file name, SHA-256, the reason given and who asked. Only the delete columns ever change. |
+| `report_approval_events` | new | The approval of those reports: append-only events (`requested`, `approved`, `rejected`, `resubmitted`) with the Knight Hawk user and role and the reason. The latest event is the status. |
 | `audit_events` | 3,311 | Who did what, when. |
 | `audit_checkpoints` | 10 | A signed record of the audit chain at one point, also kept as a file in the write-once store. Append-only: rows are never edited or deleted. |
 | `job_runs` | 33 | One run of a scheduled job of the worker (scripts/worker.py), or of the same check started by hand. Append-only: rows are never edited or deleted. |
@@ -298,6 +301,7 @@ Migrations: `backend/ipdr_alembic/versions` (head `0025_allow_same_file_in_cases
 | Table | Rows now | What it holds |
 |---|---:|---|
 | `exports` | 10 | Signed export packages produced for a case: who made it, format, the query and its SHA-256, row count, masked or unmasked, justification, recipient, file list with hashes, manifest hash, Ed25519 signature, key fingerprint, and deletion tombstone. |
+| `export_approvals` | new | The approval of IPDR signed reports (maker and checker): append-only events (`requested`, `approved`, `rejected`, `resubmitted`) with the Knight Hawk user and role, the reason and the time. The latest event is the report's status; a report with no event predates the rule and counts as approved. See `docs/steps/18-2-ipdr-report-approval.md`. |
 | `audit_ledger` | 350 | Hash-chained audit ledger of everything done in IPDR (who, action, target, case, justification, client IP, outcome, previous hash and own hash). Append-only. |
 
 #### Technical

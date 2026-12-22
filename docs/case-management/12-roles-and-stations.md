@@ -139,6 +139,12 @@ Principle: show people only what their role uses; keep the powerful, technical s
   The technical names stay in the API and in the audit log.
 - **One place to add people:** a single "People" tab for Sub Investigators and Analysts.
 
+## 8b. Later rules (2026-12-17)
+
+- **One Supervisor per station.** A station can have only one active Supervisor; creating, promoting or moving a second one is refused. See [steps/18-2](../steps/18-2-ipdr-report-approval.md).
+- **Reports need approval (IPDR, CDR and Case reports; CDR and Case since 2026-12-22).** An Investigator's or Sub-investigator's report is approved by the Supervisor or Administrator of the case's station or a Super Admin; a Supervisor's or Administrator's by a Super Admin; a Super Admin's needs none. Analysts and Viewers cannot request reports but may download approved Investigator reports of cases they can open. Details: [steps/18-2](../steps/18-2-ipdr-report-approval.md).
+- **Sessions end after 6 minutes without activity** for every role. See [steps/18-1](../steps/18-1-idle-logout.md).
+
 ## 9. SHA-256 hidden from the screens (answered by the user; **built 2026-11-10**, see [steps/16-2-hide-sha256.md](../steps/16-2-hide-sha256.md))
 
 - **Hidden:** no hash, checksum or long hex code on any screen, in the PDF reports, or in the file-upload form. Commits are shown as

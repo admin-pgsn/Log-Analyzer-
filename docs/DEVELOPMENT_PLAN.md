@@ -215,6 +215,12 @@ Open-source projects to evaluate when we reach the relevant step. None of these 
   | 14.4 ✅ | Police-records connector template: field mapping from a placeholder field list, `restricted` by default, fictional sample data only | mapping tests pass; nothing real is used until access is authorised. **Done:** connector + import script (authorisation required); protected identities imported as confidential without names; end-to-end test of who sees what |
   | 14.5 ✅ | Deployment and handover guide: install, operate, back up, update; the items your organisation must decide or sign off | a new person can install it from the guide alone. **Done:** `docs/DEPLOYMENT.md` and `docs/HANDOVER.md`; a clean copy installed from the guide alone passed every check |
 
+### Step 18: Sessions and IPDR report approval ✅ (2026-12-17)
+- **18.1 ✅** Logout after 6 minutes of inactivity (a 1:00 countdown at the end, shared between tabs, uploads count as activity): [steps/18-1-idle-logout.md](steps/18-1-idle-logout.md).
+- **18.2 ✅** IPDR reports are requested and approved by a second person before they can be downloaded; the Exports tab shows the status; a new **Report approvals** page; one Supervisor per station: [steps/18-2-ipdr-report-approval.md](steps/18-2-ipdr-report-approval.md).
+- **18.3 ✅** (2026-12-18) The manual Verify button was removed: the server checks every IPDR report on every download. The explanatory notices were removed from the CDR Map & Location screens. Details: end of the 18.2 guide.
+- **18.4 ✅** (2026-12-22) The same approval applies to **CDR reports** (analysis and location) and **Case reports**. They are listed on Report approvals as IPDR REPORT / CDR REPORT / CASE REPORT, and their files are named that way. The CDR Reports tabs have a simple "Exports for <case>" list like IPDR's (Created, By, Format, Status), and the Source column was removed from the IPDR Exports list. Migration `0030_report_approvals`. **Local only, not yet on Azure.** Details: [steps/18-2-ipdr-report-approval.md](steps/18-2-ipdr-report-approval.md).
+
 ---
 
 ## 5. Ground rules (apply to every step)

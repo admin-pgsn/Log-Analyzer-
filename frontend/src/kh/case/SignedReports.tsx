@@ -4,9 +4,10 @@
 import { Alert, Anchor, Badge, Button, Group, Modal, Paper, SegmentedControl, Stack, Table, Text, Textarea } from '@mantine/core'
 import { IconDownload, IconFileCertificate, IconShieldCheck } from '@tabler/icons-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import { Link } from 'react-router'
 import { formatBytes } from '../../lib/format'
+import { AuthContext } from '../../auth/context'
 import { kh } from '../api'
 import { toastDone, toastError, useOnceKey } from '../feedback'
 import type { CaseDetail, ReportVersion } from '../types'
@@ -33,8 +34,18 @@ export function CheckBadge({ result }: { result?: string | null }) {
   )
 }
 
+// Report approvals: a new report waits for approval before it can be downloaded (from here or from Report approvals).
+const APPROVAL_LOOK: Record<string, { color: string; label: string }> = {
+  pending: { color: 'yellow', label: 'Waiting for approval' },
+  approved: { color: 'green', label: 'Approved' },
+  rejected: { color: 'red', label: 'Rejected' },
+  deleted: { color: 'gray', label: 'Deleted' },
+}
+
 export function SignedReports({ detail }: { detail: CaseDetail }) {
   const client = useQueryClient()
+  const user = useContext(AuthContext)?.user ?? null
+  const canCreate = user === null || !['analyst', 'viewer'].includes(user.org_role) // as for IPDR: they download approved reports only
   const query = useQuery({ queryKey: ['kh', 'case', detail.id, 'reports'], queryFn: () => kh.reports(detail.id) })
   const [generating, setGenerating] = useState(false)
   const verify = useMutation({
@@ -66,7 +77,10 @@ export function SignedReports({ detail }: { detail: CaseDetail }) {
           <Anchor component={Link} to="/kh/verify-report" size="sm">
             Check a report file
           </Anchor>
-          {detail.can.add_files && (
+          <Anchor component={Link} to="/kh/ipdr-approvals" size="sm">
+            Report approvals
+          </Anchor>
+          {detail.can.add_files && canCreate && (
             <Button size="xs" leftSection={<IconFileCertificate size={14} />} onClick={() => setGenerating(true)}>
               Generate a signed PDF
             </Button>
@@ -76,6 +90,7 @@ export function SignedReports({ detail }: { detail: CaseDetail }) {
       <Text size="xs" c="dimmed" mb="sm">
         A signed report is a PDF of the case as it stood at one entry of its history, with only what every member of the case may see. It is recorded and the file is kept
         write-once, so anyone holding a copy can check that it is exactly the one generated. It is not automatically admissible in court.
+        A new report is approved first (Report approvals); only then can it be downloaded.
       </Text>
       <Loaded query={query}>
         {(data) =>
@@ -144,12 +159,19 @@ function ReportRow({ report: r, caseId, onVerify, onDownload, busy }: { report: 
       </Table.Td>
       <Table.Td>
         <CheckBadge result={r.last_check?.result} />
+        {r.approval_status && APPROVAL_LOOK[r.approval_status] && (
+          <Badge color={APPROVAL_LOOK[r.approval_status].color} variant="light" size="sm" mt={4} display="block">
+            {APPROVAL_LOOK[r.approval_status].label}
+          </Badge>
+        )}
       </Table.Td>
       <Table.Td>
         <Group gap={4} wrap="nowrap" justify="flex-end">
-          <Button size="compact-xs" variant="light" leftSection={<IconDownload size={13} />} onClick={onDownload} disabled={busy} aria-label={`Download ${r.display_id} version ${r.version_number}`}>
-            PDF
-          </Button>
+          {(!r.approval_status || r.approval_status === 'approved') && (
+            <Button size="compact-xs" variant="light" leftSection={<IconDownload size={13} />} onClick={onDownload} disabled={busy} aria-label={`Download ${r.display_id} version ${r.version_number}`}>
+              PDF
+            </Button>
+          )}
           <Button size="compact-xs" variant="default" leftSection={<IconShieldCheck size={13} />} onClick={onVerify} disabled={busy} aria-label={`Check ${r.display_id} version ${r.version_number}`}>
             Check
           </Button>
@@ -169,7 +191,8 @@ function GenerateDialog({ detail, onClose }: { detail: CaseDetail; onClose: () =
     onSuccess: (made) => {
       renew()
       client.invalidateQueries({ queryKey: ['kh', 'case', detail.id] })
-      toastDone(`${made.report.display_id} version ${made.report.version_number} generated, as of entry ${made.report.as_of_entry}`)
+      toastDone(`${made.report.display_id} version ${made.report.version_number} generated, as of entry ${made.report.as_of_entry}` +
+        (made.report.approval_status === 'pending' ? '. It waits for approval: download it from Report approvals once approved.' : ''))
       onClose()
     },
     onError: (error) => toastError(error, 'No report generated'),
@@ -185,7 +208,7 @@ function GenerateDialog({ detail, onClose }: { detail: CaseDetail; onClose: () =
         </Text>
         <Textarea
           label="Purpose"
-          description="What the report is for (10 to 500 characters). It is printed in the report."
+          description="What the report is for (10 to 500 characters). It is printed in the report, and the approver sees it."
           value={purpose}
           onChange={(e) => setPurpose(e.currentTarget.value)}
           autosize
@@ -204,7 +227,7 @@ function GenerateDialog({ detail, onClose }: { detail: CaseDetail; onClose: () =
             Cancel
           </Button>
           <Button loading={generate.isPending} disabled={purpose.trim().length < 10} onClick={() => generate.mutate()}>
-            Generate
+            Generate and send for approval
           </Button>
         </Group>
       </Stack>

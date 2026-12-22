@@ -50,12 +50,12 @@ describePostScreen({
   submit: "Find common towers",
   success: envelope(DATA, LOCATION_META),
   assertSuccess: (container) => {
-    expect(screen.getByText(LIMITS[0])).toBeTruthy();
+    expect(screen.queryByText(LIMITS[0])).toBeNull(); // the limitations box was removed from this screen at the owner's request
     expect(screen.getByText("REC-9")).toBeTruthy();
     expect(screen.getByText("Identifier 2 (Phone number)")).toBeTruthy();
     expect(container.querySelector("[data-notice='partial']")).not.toBeNull();
-    expect(container.querySelector("[data-notice='indicator']")).not.toBeNull(); // shown with the result
-    expect(container.querySelector("[data-notice='serving-tower']")).not.toBeNull();
+    expect(container.querySelector("[data-notice='indicator']")).toBeNull();
+    expect(container.querySelector("[data-notice='serving-tower']")).toBeNull();
     expect(container.textContent).toContain("location-v1");
     expect(container.textContent).not.toContain("d3-location-v1"); // internal module prefix is not shown
   },

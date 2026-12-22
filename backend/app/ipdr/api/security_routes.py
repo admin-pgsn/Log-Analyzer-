@@ -116,6 +116,15 @@ class EmbedTokenRequest(BaseModel):
     # The embedding application (it holds the secret) names the cases this person may open; the token is then limited
     # to them everywhere (open_case, case list, uploads, grants, exports). Absent = not limited (the embedder's own use).
     cases: list[str] | None = Field(default=None, max_length=5000)
+    # The embedding application also names the person (Knight Hawk username and role): reports are requested and
+    # approved by role (exports/approval.py). Absent = the embedder's own use, not subject to those rules.
+    kh_user: str | None = Field(default=None, max_length=64)
+    kh_role: str | None = Field(default=None, max_length=32)
+
+
+# The embedded IPDR screen is signed out by the main application's 6-minute inactivity rule, not by this token's age:
+# the token lasts a whole working day (the longest the IPDR service allows), so the screen never shows its own expiry.
+EMBED_TOKEN_MINUTES = 480
 
 
 @router.post("/auth/embed-token", response_model=TokenResponse, include_in_schema=False, tags=["auth"])
@@ -141,7 +150,8 @@ def embed_token(body: EmbedTokenRequest, request: Request) -> TokenResponse:
         )).first()
         if u is None:
             raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "no active user available for embed")
-    token, ttl = request.app.state.auth.issue(u.id, cases=body.cases)
+    token, ttl = request.app.state.auth.issue(u.id, cases=body.cases, ttl_minutes=EMBED_TOKEN_MINUTES,
+                                                   kh_user=body.kh_user, kh_role=body.kh_role)
     return TokenResponse(access_token=token, expires_in=ttl, username=u.username, roles=list(u.roles))
 
 

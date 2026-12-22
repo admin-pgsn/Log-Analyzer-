@@ -38,6 +38,7 @@ from app.core.config import get_settings
 from app.core.headers import ApiResponseHeaders, RequestSizeLimit
 from app.embeddings.model import get_embedder
 from app.ipdr.main import create_app as create_ipdr_app
+from app.report_approvals.api import router as report_approvals_router
 
 
 @asynccontextmanager
@@ -101,6 +102,8 @@ def create_app() -> FastAPI:
     app.include_router(intelligence_router, prefix="/api")
     app.include_router(integrations_router, prefix="/api")
     app.include_router(governance_router, prefix="/api")
+    # Report approvals of CDR and case reports (the IPDR ones are in the IPDR module): /api/v1/report-approvals.
+    app.include_router(report_approvals_router, prefix="/api")
     # CDR Analysis: session first (it owns /api/cdr/session, /shell/*, /status), then the proxy, whose last routes catch /api/cdr/{d3|towers|evidence}...
     app.include_router(cdr_session_router, prefix="/api")
     # CDR import (D1), search & analytics (D2) and location & reports (D3) run inside this process (app/cdr), behind the CDR session checks. Mounted BEFORE the

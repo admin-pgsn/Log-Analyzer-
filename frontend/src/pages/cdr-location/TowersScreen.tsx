@@ -16,7 +16,6 @@ import { useApiCall } from "../../api/cdr-location/useApiCall";
 import { CallStatus, EmptyState, FormProblem } from "../../components/cdr-location/ApiStatus";
 import { asArray, asRecord, batchCountsText, batchStatusText, coords, isRef, isUuid, shortWhen, text } from "../../components/cdr-location/format";
 import { SafeForm, toIsoWithOffset } from "../../components/cdr-location/forms";
-import { ServerNotices, ServingTowerNotice } from "../../components/cdr-location/Notices";
 import { LazyMapShell } from "../../components/cdr-location/map/LazyMapShell";
 import { startBasemap } from "../../components/cdr-location/map/openMap";
 import type { MapPoint } from "../../components/cdr-location/map/MapShell";
@@ -673,7 +672,6 @@ function TowerDetails({ towerId, logicalKey, fetchImpl }: { towerId: string; log
       <CallStatus state={tower.state} />
       {t && (
         <>
-          <ServerNotices meta={tower.state.status === "success" ? tower.state.envelope.meta : undefined} />
           <dl className="facts">
             {FIELDS.map((f) => (
               <div key={f} className="fact">
@@ -1068,12 +1066,6 @@ function RegisterPanel({ fetchImpl }: { fetchImpl?: FetchLike }) {
         <button type="submit">Search towers</button>
       </SafeForm>
       <CallStatus state={list.state} />
-      {list.state.status === "success" && (
-        <>
-          <ServingTowerNotice />
-          <ServerNotices meta={{ disclaimer: list.state.envelope.meta?.disclaimer }} />
-        </>
-      )}
       {items && items.length === 0 && <EmptyState>No tower versions match these filters.</EmptyState>}
       {items && items.length > 0 && (
         <table className="data-table">

@@ -16,10 +16,10 @@ import type { MapLabel, MapPoint } from "../../components/cdr-location/map/MapSh
 import { useActiveNumbers } from "../../components/cdr-location/activeNumbers";
 import { asArray, coords, duration, eventTime, ruleLabel, shortRef, text } from "../../components/cdr-location/format";
 import { EntityFields, PeriodFields, SafeForm, entityBody, entityProblem, newEntity, periodBody, recentPeriod, type EntityDraft, type PeriodDraft } from "../../components/cdr-location/forms";
-import { IndicatorDisclaimer, PartialNotice, ServerNotices, ServingTowerNotice, ThresholdsPendingNotice } from "../../components/cdr-location/Notices";
+import { PartialNotice } from "../../components/cdr-location/Notices";
 import { NumberFormatHint } from "../../components/cdr-location/NumberFormatHint";
 import { towerLabel } from "../../components/cdr-location/towerKey";
-import { Generated, Limitations, ScreenFrame } from "./common";
+import { Generated, ScreenFrame } from "./common";
 
 type Side = { record_id?: string; time?: string; tower_version_id?: string };
 type Occasion = {
@@ -164,9 +164,6 @@ export function CoLocationScreen({ caseId, fetchImpl }: { caseId: string; fetchI
         <>
           {/* the notices that qualify an indicator result are shown with the result, not above the form */}
           <div className="result-meta">
-            <IndicatorDisclaimer />
-            <ServingTowerNotice />
-            <ServerNotices meta={{ disclaimer: call.state.envelope.meta?.disclaimer }} />
             <Generated meta={call.state.envelope.meta} />
           </div>
           <PartialNotice partial={data.partial} />
@@ -175,11 +172,6 @@ export function CoLocationScreen({ caseId, fetchImpl }: { caseId: string; fetchI
             <strong>{text(considered)}</strong> records compared · window {duration(data.parameters?.window_seconds)} · match {text(data.parameters?.match)}
             <span className="sub"> · rule version {ruleLabel(data.rule_version)}</span>
           </p>
-          <details className="limits" data-section="limits-fold">
-            <summary>Limitations</summary>
-            <ThresholdsPendingNotice />
-            <Limitations items={data.limitations} />
-          </details>
           {occasions.length === 0 ? (
             <>
               <EmptyState>No co-location occasions within the chosen window.</EmptyState>

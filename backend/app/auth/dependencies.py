@@ -20,7 +20,7 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/token", auto_error=Fals
 
 
 # While a temporary password is in use, only these answer: who am I, and set my own password.
-PASSWORD_CHANGE_PATHS = ("/auth/me", "/auth/change-password")
+PASSWORD_CHANGE_PATHS = ("/auth/me", "/auth/change-password", "/auth/refresh")
 
 
 def get_current_user(

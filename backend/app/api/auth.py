@@ -130,6 +130,16 @@ def login_second_step(body: MfaLogin, request: Request, db: DbSession, audit: Au
     return TokenOut(access_token=token, expires_in=lifetime)
 
 
+@router.post("/refresh", response_model=TokenOut)
+def refresh(user: CurrentUser) -> TokenOut:
+    """A fresh login token for someone who is still working (the screen asks while the person is active).
+
+    The app signs people out after 6 minutes of inactivity; the token itself stays short-lived. The new token keeps
+    the same sign-in strength (a login with a two-step code stays one). A missing, expired or invalid token is refused (401)."""
+    token, lifetime = create_access_token(user.id, second_step=bool(getattr(user, "mfa_verified", False)))
+    return TokenOut(access_token=token, expires_in=lifetime)
+
+
 @router.get("/me", response_model=UserOut)
 def me(user: CurrentUser) -> UserOut:
     return UserOut.model_validate(user)

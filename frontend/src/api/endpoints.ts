@@ -34,6 +34,9 @@ export const login = (username: string, password: string) =>
 export const loginSecondStep = (ticket: string, code: string) =>
   apiFetch<TokenOut>('/auth/mfa/login', { method: 'POST', json: { ticket, code }, isLogin: true })
 
+/** A fresh login token for someone still working (asked every few minutes while signed in). */
+export const refreshToken = () => apiFetch<TokenOut>('/auth/refresh', { method: 'POST' })
+
 export const registrationStatus = () => apiFetch<{ enabled: boolean }>('/auth/registration', { isLogin: true })
 
 export const registerYourself = (body: RegisterIn) => apiFetch<RegisteredOut>('/auth/register', { method: 'POST', json: body, isLogin: true })

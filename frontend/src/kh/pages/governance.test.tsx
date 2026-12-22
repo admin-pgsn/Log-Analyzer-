@@ -50,7 +50,7 @@ describe('SignedReports', () => {
     expect(screen.getByRole('link', { name: 'Entry 12' })).toHaveAttribute('href', '/kh/case/case-1/history#entry-12')
     await userEvent.click(screen.getByRole('button', { name: 'Generate a signed PDF' }))
     await userEvent.type(screen.getByLabelText(/Purpose/), 'Fictional: monthly review.')
-    await userEvent.click(screen.getByRole('button', { name: 'Generate' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Generate and send for approval' }))
     expect(vi.mocked(kh.generateReport)).toHaveBeenCalledWith('case-1', { report_type: 'case_report', purpose: 'Fictional: monthly review.' }, 'key')
   })
 })

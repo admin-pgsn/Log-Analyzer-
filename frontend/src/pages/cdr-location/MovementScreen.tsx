@@ -13,8 +13,8 @@ import { useActiveNumbers } from "../../components/cdr-location/activeNumbers";
 import { EntityFields, PeriodFields, SafeForm, entityBody, entityProblem, periodBody, recentPeriod, type EntityDraft, type PeriodDraft } from "../../components/cdr-location/forms";
 import { MovementSummary } from "../../components/cdr-location/MovementSummary";
 import { NumberFormatHint } from "../../components/cdr-location/NumberFormatHint";
-import { PartialNotice, ServerNotices, ServingTowerNotice, TowerDataNotice, plainNotice } from "../../components/cdr-location/Notices";
-import { CountTable, Generated, Limitations, RecordIds, ScreenFrame } from "./common";
+import { PartialNotice, TowerDataNotice } from "../../components/cdr-location/Notices";
+import { CountTable, Generated, RecordIds, ScreenFrame } from "./common";
 
 type Stay = {
   site_key?: string;
@@ -84,14 +84,7 @@ export function MovementScreen({ caseId, fetchImpl }: { caseId: string; fetchImp
       <CallStatus state={call.state} />
       {call.state.status === "success" && data && (
         <>
-          {/* the notices that qualify a movement result are shown with the result, not above the form */}
-          <p className="notice notice-warning" data-notice="route">
-            {ROUTE_NOTICE}. Distances are straight lines between sites; no speed is calculated.
-          </p>
-          <ServingTowerNotice />
-          <ServerNotices meta={call.state.envelope.meta} />
           <Generated meta={call.state.envelope.meta} />
-          {data.notice && <p className="notice">Notice: {plainNotice(data.notice)}</p>}
           <PartialNotice partial={data.partial} />
           <p>Records considered: {text(data.records_considered)}</p>
           <section className="panel" aria-label="Movement summary">
@@ -181,7 +174,6 @@ export function MovementScreen({ caseId, fetchImpl }: { caseId: string; fetchImp
               data={counts(data.trailing_events_without_location)}
             />
           )}
-          <Limitations items={data.limitations} />
         </>
       )}
     </ScreenFrame>

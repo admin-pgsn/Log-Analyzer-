@@ -24,13 +24,33 @@ def team(cm_client):
     supervisor = cm_client("sup.kh", "supervisor")
     lead = cm_client("inv.arun")
     created = create_case(supervisor, lead_investigator_id=str(lead.user.id), supervisor_id=str(supervisor.user.id))
+    # Report approvals (2026-12-22): an investigator's report is approved by the case's supervisor, a supervisor's by a super admin.
+    lead.approver = lambda: supervisor
+    supervisor.approver = _once(lambda: cm_client("approver.kh", "super_admin", "confidential"))
     return SimpleNamespace(supervisor=supervisor, lead=lead, created=created, case_id=created["case_id"], case=created["display_id"])
 
 
-def generate(client, case_id, status: int = 201, **fields) -> dict:
+def _once(make):
+    made = []
+    return lambda: made[0] if made else (made.append(make()) or made[0])
+
+
+def approve(approver, report: dict) -> None:
+    """Approve the report request that stands for this case report (on the Report approvals page, by its file name)."""
+    waiting = approver.get("/api/v1/report-approvals?status=pending").json()
+    found = [w for w in waiting if w["file_name"] == report["file_name"] and w["can_decide"]]
+    assert len(found) == 1, waiting
+    assert approver.post(f"/api/v1/report-approvals/{found[0]['id']}/approve", json={}).status_code == 200
+
+
+def generate(client, case_id, status: int = 201, approved: bool = True, **fields) -> dict:
     response = client.post(f"/api/v1/cases/{case_id}/reports", json={"purpose": PURPOSE, **fields})
     assert response.status_code == status, response.text
-    return response.json()
+    made = response.json()
+    if status == 201 and approved and made["report"]["approval_status"] == "pending" and hasattr(client, "approver"):
+        approve(client.approver(), made["report"])
+        made["report"]["approval_status"] = "approved"
+    return made
 
 
 def download(client, export_id) -> bytes:

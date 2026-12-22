@@ -44,8 +44,9 @@ describePostScreen({
     // the checks are named in words; the thresholds note is part of "How this was checked"
     expect(container.querySelector("[data-section='rules-pending']")?.textContent).toContain("Impossible travel");
     expect(container.querySelector("[data-section='rules-pending']")?.textContent).not.toMatch(/PENDING|DR-18/);
-    expect(container.querySelector("[data-section='how-checked'] [data-notice='thresholds-pending']")).not.toBeNull();
-    expect(container.querySelector("[data-notice='indicator']")).not.toBeNull(); // with the result
+    // the explanatory notices were removed from this screen at the owner's request
+    expect(container.querySelector("[data-notice='thresholds-pending']")).toBeNull();
+    expect(container.querySelector("[data-notice='indicator']")).toBeNull();
     expect(container.querySelector("[data-section='anomaly-summary']")?.textContent).toMatch(/^20 records checked · 1 problem found$/);
     expect(container.querySelector("[data-section='pending-hint']")).not.toBeNull();
     expect(container.querySelector("[data-section='stats']")).toBeNull();

@@ -133,3 +133,18 @@ def test_bad_tokens_are_refused(anonymous_api, make_user, make_token):
     response = anonymous_api.get("/api/cases", headers={"Authorization": f"Bearer {make_token(user.id)}"})
 
     assert response.status_code == 401
+
+
+def test_refresh_gives_a_new_token_to_a_logged_in_user_and_refuses_everyone_else(anonymous_api, make_user):
+    make_user("alice", role="viewer", clearance="internal")
+    old = login(anonymous_api, "alice").json()["access_token"]
+
+    response = anonymous_api.post("/api/auth/refresh", headers={"Authorization": f"Bearer {old}"})
+
+    assert response.status_code == 200
+    new = response.json()["access_token"]
+    assert new != old and response.json()["expires_in"] == get_settings().access_token_minutes * 60
+    me = anonymous_api.get("/api/auth/me", headers={"Authorization": f"Bearer {new}"}).json()
+    assert me["username"] == "alice"
+    assert anonymous_api.post("/api/auth/refresh").status_code == 401
+    assert anonymous_api.post("/api/auth/refresh", headers={"Authorization": "Bearer nonsense"}).status_code == 401

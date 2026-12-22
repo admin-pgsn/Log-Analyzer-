@@ -10,8 +10,8 @@ import { NumberFormatHint } from "../../components/cdr-location/NumberFormatHint
 import { asArray, asRecord, coords, counts, ruleLabel, text } from "../../components/cdr-location/format";
 import { useActiveNumbers } from "../../components/cdr-location/activeNumbers";
 import { EntityFields, PeriodFields, SafeForm, entityBody, entityLabel, entityProblem, newEntity, periodBody, recentPeriod, type EntityDraft, type PeriodDraft } from "../../components/cdr-location/forms";
-import { IndicatorDisclaimer, PartialNotice, ServerNotices, ServingTowerNotice } from "../../components/cdr-location/Notices";
-import { CountTable, Generated, Limitations, RecordIds, ScreenFrame } from "./common";
+import { PartialNotice } from "../../components/cdr-location/Notices";
+import { CountTable, Generated, RecordIds, ScreenFrame } from "./common";
 
 type PerEntity = { entity_index: number; event_count?: number; first_seen?: string; last_seen?: string; record_ids?: string[] };
 type CommonResult = {
@@ -77,16 +77,11 @@ export function CommonTowersScreen({ caseId, fetchImpl }: { caseId: string; fetc
       <CallStatus state={call.state} />
       {call.state.status === "success" && data && (
         <>
-          {/* the notices that qualify a result are shown with the result, not above the form */}
-          <IndicatorDisclaimer />
-          <ServingTowerNotice />
-          <ServerNotices meta={call.state.envelope.meta} />
           <Generated meta={call.state.envelope.meta} />
           <p>
             Rule version {ruleLabel(data.rule_version)} · records considered {text(data.records_considered)}
           </p>
           <PartialNotice partial={data.partial} />
-          <Limitations items={data.limitations} />
           {counts(data.excluded_events).length > 0 && (
             <CountTable caption="Excluded events (not located / not attributed)" data={counts(data.excluded_events)} />
           )}

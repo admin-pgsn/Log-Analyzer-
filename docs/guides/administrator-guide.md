@@ -60,6 +60,10 @@ Every refusal gives the same message, so the form cannot be used to find out who
 
 **Profiles.** Every person fills in and updates their own profile (email, phone, job title) under their name at the top right, **My profile**, or while creating their own login; only they can change it. The People list shows each person's job title, email and phone so that you can reach them. The audit trail records that a profile was updated and which fields changed, never the values. A person may also add a **photo** (a JPEG, PNG or WebP picture of up to 2 MB, which the server cuts to a small square and cleans of everything but the picture); it is shown next to their name in the People list, in the top bar and on case teams, to logged-in people of the same organisation only, and the audit trail records that it was changed, never the picture.
 
+**One Supervisor per station.** A station can have only one active Supervisor. Creating a second one, or promoting or moving someone to Supervisor at a station that already has one, is refused with the name of the current Supervisor; change or end that account first. This is what makes the approver of a station's reports (IPDR, CDR and Case reports) clear (see [steps/18-2](../steps/18-2-ipdr-report-approval.md)).
+
+**Automatic logout.** Everyone is logged out of Knight Hawk after 6 minutes of inactivity (see [steps/18-1](../steps/18-1-idle-logout.md)).
+
 Accounts are ended, never deleted, because their actions stay attributed to them. **Clearance** (the highest classification a person may see) is `public`, `internal`, `restricted` or `confidential`. A promotion adds no power over cases that already exist.
 
 **Two-step verification:** each person turns it on under their name → **Account and two-step verification**. Once administrators and supervisors have done so, set `CM_MFA_REQUIRED=true` in `.env` and restart. From then on, sealing, hand-overs, legal holds, status decisions and source changes need a login that used a code.

@@ -40,11 +40,11 @@ describePostScreen({
   assertSuccess: (container) => {
     expect(screen.getByText("REC-7")).toBeTruthy();
     expect(screen.getByText("4 min 0 s")).toBeTruthy();
-    expect(screen.getByText(LIMITS[0])).toBeTruthy();
+    expect(screen.queryByText(LIMITS[0])).toBeNull(); // the limitations were removed from this screen at the owner's request
     expect(container.textContent).not.toMatch(/score:|confidence:/i);
-    // the notices that qualify an indicator result come with the result; the thresholds note is folded into the limitations
-    for (const n of ["indicator", "thresholds-pending", "serving-tower"]) expect(container.querySelector(`[data-notice='${n}']`)).not.toBeNull();
-    expect(container.querySelector("[data-section='limits-fold'] [data-notice='thresholds-pending']")).not.toBeNull();
+    // the explanatory notices were removed from this screen at the owner's request
+    for (const n of ["indicator", "thresholds-pending", "serving-tower"]) expect(container.querySelector(`[data-notice='${n}']`)).toBeNull();
+    expect(container.querySelector("[data-section='limits-fold']")).toBeNull();
     expect(container.querySelector("[data-section='co-summary']")).not.toBeNull();
     // the shared sites are drawn on the real map (MapShell), not as a dot diagram
     expect(container.querySelector("[data-viz='shared-tower-map']")?.getAttribute("data-sites")).toBe("1");

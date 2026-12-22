@@ -16,7 +16,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Path, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from pydantic import Field
 
 from app.cdr.api.envelope import map_service_errors, ok
@@ -33,7 +33,10 @@ from app.cdr.security.protected_files import verified_release
 from app.cdr.services.events import EventViewService
 from app.cdr.services.evidence import EvidenceService
 from app.cdr.services.provenance import ProvenanceService
-from app.cdr.services.reports import ReportService
+from app.cdr.services.reports import MEDIA_TYPES, ReportService
+from app.db.session import SessionLocal
+from app.ipdr.exports import approval as approval_rules
+from app.report_approvals import service as approvals
 
 router = APIRouter(tags=["records"])
 CASE = case_from_path("case_id")
@@ -46,6 +49,8 @@ class ReportRequest(Period):
     entities: list[EntityIn] = Field(min_length=1, max_length=10)
     window_seconds: int | None = Field(default=None, ge=1, le=86_400)
     title: str | None = Field(default=None, max_length=200)
+    # Report approvals (2026-12-22): why the report is needed; shown to the approver on the Report approvals page.
+    justification: str | None = Field(default=None, max_length=2000)
 
 
 class ExportBody(StrictRequest):
@@ -76,10 +81,18 @@ def create_report(
     ctx: SecurityContext = protect(Op.REPORT_CREATE, resource=CASE, case_action=CaseAction.ANALYSE),
     runtime: AppRuntime = Depends(runtime_of),
 ) -> dict:
+    role = _kh_role(request)
+    why = (body.justification or "").strip()
+    if role is not None:  # report approvals (2026-12-22), as for IPDR reports
+        if not approval_rules.may_request(role):
+            raise _refused(403, "Your role can download approved reports but cannot create them.")
+        if len(why) < 10:
+            raise _refused(422, "Say why the report is needed (at least 10 characters): the approver sees it.")
     _optional(request, ctx, case_id)
     _optional_trail(request, ctx, case_id)  # audit trail + chain of custody for the report, best effort
+    service = ReportService(runtime)
     data = map_service_errors(
-        lambda: ReportService(runtime).create(
+        lambda: service.create(
             ctx,
             case_id,
             fmt=body.format,
@@ -90,7 +103,58 @@ def create_report(
             title=body.title,
         )
     )
+    if role is not None:
+        row = service.report_of_case(case_id, uuid.UUID(data["report_id"]))
+        with SessionLocal() as session:
+            made = approvals.register(
+                session, kind=approvals.CDR_LOCATION, case_ref=case_id, ref_id=data["report_id"], fmt=data["format"],
+                media_type=MEDIA_TYPES[data["format"]], sha256=data["content_sha256"], size_bytes=data["size_bytes"],
+                justification=why, user=_kh_user(request), role=role, content=service.last_content,
+                name=approvals.file_name(case_id, approvals.CDR_LOCATION, _location_number(service, row), data["format"]))
+            session.commit()
+        data = {**data, "approval_status": made["approval_status"], "file_name": made["file_name"]}
+        if made["approval_status"] == "pending":
+            approvals.notify_requested(case_id, _kh_user(request), role, made["approval_id"], approvals.LABEL[approvals.CDR_LOCATION])
     return ok(data, case_id=case_id, disclaimer=data["disclaimer"])
+
+
+def _kh_claims(request: Request) -> dict:
+    return getattr(request.state, "cdr_claims", None) or {}
+
+
+def _kh_role(request: Request) -> str | None:
+    """The Knight Hawk role of the CDR session (None outside a Knight Hawk session: no approval rules, as for IPDR)."""
+    return _kh_claims(request).get("role") or None
+
+
+def _kh_user(request: Request) -> str:
+    claims = _kh_claims(request)
+    return str(claims.get("analyst_id") or claims.get("sub") or "")
+
+
+def _location_number(service: ReportService, row) -> int:
+    """The report's place among the case's location reports (as its old download name counted it)."""
+    name = service.download_name(row)
+    try:
+        return int(name.rsplit("-", 2)[-2])
+    except (ValueError, IndexError):
+        return 1
+
+
+def _released(request: Request, case_id: str, report_id: uuid.UUID) -> str | None:
+    """Report approvals: 403 unless the report is approved for this person; its approved file name, if it has a request."""
+    with SessionLocal() as session:
+        try:
+            approvals.require_released(session, approvals.CDR_LOCATION, str(report_id), _kh_role(request))
+        except HTTPException as exc:
+            raise _refused(exc.status_code, str(exc.detail)) from None
+        return approvals.released_name(session, approvals.CDR_LOCATION, str(report_id))
+
+
+def _refused(status: int, message: str):
+    from app.cdr.api.errors import ApiError, ErrorCode
+
+    return ApiError(status, ErrorCode.FORBIDDEN if status == 403 else ErrorCode.UNPROCESSABLE, message)
 
 
 @router.get("/cases/{case_id}/reports")
@@ -99,21 +163,31 @@ def list_reports(
     ctx: SecurityContext = protect(Op.REPORT_READ, resource=CASE, case_action=CaseAction.VIEW),
     runtime: AppRuntime = Depends(runtime_of),
 ) -> dict:
-    return ok(
-        map_service_errors(lambda: ReportService(runtime).list(ctx, case_id)), case_id=case_id
-    )
+    reports = map_service_errors(lambda: ReportService(runtime).list(ctx, case_id))
+    with SessionLocal() as session:  # report approvals: each report's status (None: made before approvals) and who decided
+        requested = {h["ref_id"]: h for h in approvals.history(session, approvals.CDR_LOCATION, case_id).values()}
+    for r in reports:
+        h = requested.get(r["report_id"])
+        r["approval_status"] = h["approval_status"] if h else None
+        r["decided_by"] = h["decided_by"] if h else None
+        r["decision_reason"] = h["decision_reason"] if h else None
+        if h:
+            r["created_by"] = h["created_by"]  # the Knight Hawk user who asked for it
+    return ok([r for r in reports if r["approval_status"] != "deleted"], case_id=case_id)
 
 
 @router.get("/cases/{case_id}/reports/{report_id}/content")
 def report_content(
     case_id: str,
     report_id: uuid.UUID,
+    request: Request,
     ctx: SecurityContext = protect(Op.REPORT_READ, resource=CASE, case_action=CaseAction.VIEW),
     runtime: AppRuntime = Depends(runtime_of),
 ):
     row = map_service_errors(lambda: ReportService(runtime).report_of_case(case_id, report_id))
+    name = _released(request, case_id, report_id)
     return verified_release(
-        ctx, runtime.store, report_id, Op.REPORT_READ, download_name=ReportService(runtime).download_name(row)
+        ctx, runtime.store, report_id, Op.REPORT_READ, download_name=name or ReportService(runtime).download_name(row)
     )
 
 
@@ -122,15 +196,17 @@ def export_report(
     case_id: str,
     report_id: uuid.UUID,
     body: ExportBody,
+    request: Request,
     ctx: SecurityContext = protect(
         Op.REPORT_EXPORT, resource=CASE, case_action=CaseAction.EXPORT, export=True
     ),
     runtime: AppRuntime = Depends(runtime_of),
 ):
     row = map_service_errors(lambda: ReportService(runtime).report_of_case(case_id, report_id))
+    name = _released(request, case_id, report_id)
     return authorized_export(
         ctx, runtime.store, ExportRequest.parse(report_id, body.format, body.justification),
-        download_name=ReportService(runtime).download_name(row),
+        download_name=name or ReportService(runtime).download_name(row),
     )
 
 

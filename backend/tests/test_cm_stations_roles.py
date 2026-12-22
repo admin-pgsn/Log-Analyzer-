@@ -173,6 +173,8 @@ def new_account(w, actor, number, role, username=None, clearance="restricted", *
 
 def test_the_hierarchy_of_who_creates_whom(world):
     w = world
+    w.sup_a.user.is_active = w.sup_a2.user.is_active = False  # a station has one Supervisor: the fixture's step aside
+    w.db.flush()
     officer(w, "ADM-1", w.a, "administrator")
     officer(w, "SUP-1", w.a, "supervisor")
     officer(w, "INV-1", w.a, "investigator")
@@ -336,4 +338,20 @@ def test_a_role_change_respects_the_registers_highest_role(world):
     with pytest.raises(Forbidden, match="at most the role"):
         accounts.change_role(w.db, w.sa.user, low, "supervisor", "Above the register (fictional)")
     higher = new_account(w, SimpleNamespace(user=w.sup_a.user), "SUP-Z", "investigator")
+    w.sup_a.user.is_active = w.sup_a2.user.is_active = False  # a station has one Supervisor: the earlier ones step aside
+    w.db.flush()
     assert accounts.change_role(w.db, w.sa.user, higher, "supervisor", "Within the register (fictional)").org_role == "supervisor"
+
+
+def test_a_station_has_only_one_supervisor(world):
+    w = world
+    officer(w, "SUP-2", w.a, "supervisor")
+    with pytest.raises(Conflict, match="already has a Supervisor"):
+        new_account(w, w.admin_a, "SUP-2", "supervisor", username="second.supervisor")  # PS-A already has Sup.A
+    officer(w, "INV-Q", w.a, "supervisor")
+    low = new_account(w, SimpleNamespace(user=w.sup_a.user), "INV-Q", "investigator")
+    with pytest.raises(Conflict, match="already has a Supervisor"):
+        accounts.change_role(w.db, w.sa.user, low, "supervisor", "A second Supervisor at the same station (fictional)")
+    w.sup_a.user.is_active = w.sup_a2.user.is_active = False  # when they are deactivated the place is free again
+    w.db.flush()
+    assert accounts.change_role(w.db, w.sa.user, low, "supervisor", "The place is free (fictional)").org_role == "supervisor"

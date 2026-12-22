@@ -163,7 +163,9 @@ def generate(session: Session, actor: User, family: CaseFamily, store: EvidenceS
     incoming = store.receive(io.BytesIO(data), MAX_REPORT_BYTES)
     storage_key, _ = store.keep(incoming)
 
-    file_name = f"{family.display_id}-{display_id}-v{number}.pdf"
+    # Report approvals (2026-12-22): the file is named for what it is, e.g. KH-2026-0007-CASE-REPORT-0001-v1.pdf.
+    from app.report_approvals.service import NAME_KIND
+    file_name = f"{family.display_id}-{NAME_KIND[kind.value]}-{display_id.split('-', 1)[1]}-v{number}.pdf"
     content = {"report_type": kind.value, "title": TITLES[kind], "purpose": purpose, "as_of_entry": as_of, "file_name": file_name,
                "sha256": incoming.sha256, "size_bytes": incoming.size, "pages": pages, "withheld_entries": preview["withheld_entries"],
                "generated_at": generated_at.isoformat(), "disclaimer": report.DISCLAIMER}
@@ -230,7 +232,13 @@ def export_view(session: Session, export: ReportExport, *, last_check: ReportVer
             "sha256": export.sha256, "size_bytes": export.size_bytes, "page_count": export.page_count,
             "as_of_entry": export.subject_entry_seq, "case_id": export.case_family_id,
             "withheld_entries": export.withheld_entries, "generated_by": who.get(export.generated_by), "generated_at": export.generated_at,
-            "sealed": artifact.sealed, "last_check": check_view(last_check, who)}
+            "sealed": artifact.sealed, "last_check": check_view(last_check, who), "approval_status": _approval(session, export)}
+
+
+def _approval(session: Session, export: ReportExport) -> str | None:
+    """Its status on the Report approvals page (None: made before approvals, downloadable as before)."""
+    from app.report_approvals import service as approvals
+    return approvals.status_of_ref(session, (approvals.CASE_REPORT, approvals.EVIDENCE_REGISTER), str(export.id))
 
 
 def reports_of(session: Session, viewer: User, family: CaseFamily) -> dict:

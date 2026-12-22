@@ -87,10 +87,24 @@ export function clean(params: Params = {}): Params {
 // The answer type is stated per endpoint below; endpoints whose pages are not converted yet answer ApiData (any).
 const get = <T = ApiData>(url: string, params?: Params): Promise<T> => http.get<T>(url, { params: clean(params) }).then((r) => r.data)
 
-export interface ReportDownload {
-  blob: Blob
-  sha256: string | null
-  filename: string
+/** One analysis report of the case in the Exports list (as the IPDR Exports list shows its reports). */
+export interface ReportHistoryRow {
+  created_at: string | null
+  created_by: string | null
+  format: string | null
+  file_name: string | null
+  approval_status: 'pending' | 'approved' | 'rejected'
+  decided_by: string | null
+  decision_reason: string | null
+}
+
+/** A requested analysis report (report approvals): it waits for approval and is downloaded from Report approvals. */
+export interface ReportRequested {
+  approval_id: string
+  approval_status: 'pending' | 'approved'
+  file_name: string
+  sha256: string
+  size_bytes: number
 }
 
 export const api = {
@@ -109,10 +123,9 @@ export const api = {
   labelHistory: (params: Params) => get('/api/cdr/labels/history', params),
   links: (params: Params) => get<LinksResponse>('/api/cdr/analytics/links', params),
   merge: (params: Params) => get<MergeResponse>('/api/cdr/analytics/merge', params),
-  report: (params: Params): Promise<ReportDownload> => http.get<Blob>('/api/cdr/analytics/report', { params: clean(params), responseType: 'blob' }).then((r) => ({
-    blob: r.data, sha256: r.headers['x-report-sha256'] || null,
-    filename: (/filename="([^"]+)"/.exec(r.headers['content-disposition'] || '') || [])[1] || `cdr_analysis_report.${params.format}`,
-  })),
+  reportHistory: (caseId: string) => get<ReportHistoryRow[]>('/api/cdr/analytics/reports', { case_id: caseId }),
+  report: (params: Params, justification: string): Promise<ReportRequested> =>
+    http.post<ReportRequested>('/api/cdr/analytics/report', { justification }, { params: clean(params) }).then((r) => r.data),
   frequency: (params: Params) => get<FrequencyResponse>('/api/cdr/analytics/frequency', params),
   topContacts: (params: Params) => get<TopContactsResponse>('/api/cdr/analytics/top-contacts', params),
   commonContacts: (params: Params) => get<CommonContactsResponse>('/api/cdr/analytics/common-contacts', params),

@@ -14,7 +14,7 @@ import { CallStatus, EmptyState, FormProblem } from "../../components/cdr-locati
 import { asArray, asRecord, coords, text } from "../../components/cdr-location/format";
 import { useActiveNumbers } from "../../components/cdr-location/activeNumbers";
 import { EntityFields, PeriodFields, SafeForm, entityBody, entityProblem, periodBody, recentPeriod, type EntityDraft, type PeriodDraft } from "../../components/cdr-location/forms";
-import { MapDataUnavailableNotice, PartialNotice, ServerNotices, ServingTowerNotice, TowerDataNotice } from "../../components/cdr-location/Notices";
+import { MapDataUnavailableNotice, PartialNotice, TowerDataNotice } from "../../components/cdr-location/Notices";
 import { LazyMapShell } from "../../components/cdr-location/map/LazyMapShell";
 import type { MapOutline, MapPoint } from "../../components/cdr-location/map/MapShell";
 import { OpenMapPanel, initialOpenMapState, type OpenMapState } from "../../components/cdr-location/map/OpenMapPanel";
@@ -333,8 +333,6 @@ export function GeoSearchScreen({ caseId, fetchImpl }: { caseId: string; fetchIm
       <CallStatus state={call.state} />
       {meta && (
         <>
-          <ServingTowerNotice />
-          <ServerNotices meta={meta} />
           <Generated meta={meta} />
           <p>
             Towers in area: {text(meta.towers_in_area)} · total results: {text(meta.total)} · showing from offset {offset}

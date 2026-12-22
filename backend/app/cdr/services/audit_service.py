@@ -97,3 +97,9 @@ def next_report_number(conn: psycopg.Connection, case_id: str | None) -> int:
         return 1
     with audit_connection(conn) as store:
         return audit_repository.count_case_actions(store, case_id, AuditActions.REPORT_EXPORT) + 1
+
+
+def report_exports(conn: psycopg.Connection, case_id: str) -> list[dict]:
+    """The case's analysis reports recorded in the audit trail (``report.export``), newest first."""
+    with audit_connection(conn) as store:
+        return audit_repository.case_report_exports(store, case_id, AuditActions.REPORT_EXPORT)

@@ -1549,6 +1549,8 @@ class ReportVersion(BaseModel):
     generated_at: dt.datetime
     sealed: bool
     last_check: ReportCheckView | None
+    # Report approvals (2026-12-22): pending, approved, rejected or deleted; None for a report made before approvals (downloadable).
+    approval_status: str | None = None
 
 
 class ReportTypeInfo(BaseModel):

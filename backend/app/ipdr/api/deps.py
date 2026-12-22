@@ -35,7 +35,8 @@ def current_principal(request: Request,
     with request.app.state.engine.connect() as conn:
         principal = load_principal(conn, info.user_id, info.issued_at, mfa=info.mfa,
                                    required_roles=request.app.state.settings.mfa_required_roles(),
-                                   allowed_cases=None if info.cases is None else frozenset(info.cases))
+                                   allowed_cases=None if info.cases is None else frozenset(info.cases),
+                                   kh_user=info.kh_user, kh_role=info.kh_role)
     if principal is None:
         raise _UNAUTHENTICATED
     return principal
