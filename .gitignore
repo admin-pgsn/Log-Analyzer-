@@ -52,7 +52,7 @@ backups/
 # A models/ folder at the project root (a copy of the search model, 128 MB: over GitHub's 100 MB limit) and local backups of the settings
 /models/
 /.env.*
-!/.env.example
+/.env.example
 *.bak
 
 # The built Azure zip (700+ MB): made by deploy/azure-zip/build-zip.ps1, never committed
