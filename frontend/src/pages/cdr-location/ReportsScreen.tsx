@@ -11,7 +11,7 @@ import { useApiCall } from "../../api/cdr-location/useApiCall";
 import { CallStatus, EmptyState, FormProblem } from "../../components/cdr-location/ApiStatus";
 import { useActiveNumbers } from "../../components/cdr-location/activeNumbers";
 import { asArray, eventTime, text } from "../../components/cdr-location/format";
-import { EntityFields, PeriodFields, SafeForm, entityBody, entityProblem, newEntity, periodBody, recentPeriod, type EntityDraft, type PeriodDraft } from "../../components/cdr-location/forms";
+import { EntityFields, SafeForm, entityBody, entityProblem, newEntity, periodBody, recentPeriod, type EntityDraft } from "../../components/cdr-location/forms";
 import { ServerNotices } from "../../components/cdr-location/Notices";
 import { ScreenFrame } from "./common";
 
@@ -56,21 +56,19 @@ function CreateForm({ caseId, fetchImpl, onCreated }: { caseId: string; fetchImp
   const create = useApiCall<Report>(fetchImpl, REPORT_TIMEOUT_MS);
   const [format, setFormat] = useState<"pdf" | "xlsx">("pdf");
   const [entities, setEntities] = useState<EntityDraft[]>([newEntity()]);
-  const [period, setPeriod] = useState<PeriodDraft>(() => recentPeriod(365)); // the last 12 months until changed
+  // From / To dates and times, as on the Analysis Report (the last 12 months until changed); the To minute is included.
+  const [period, setPeriod] = useState(() => {
+    const p = recentPeriod(365);
+    return { from: p.from.slice(0, 16), to: p.to.slice(0, 16) };
+  });
+  const zone = zoneLabel();
   const active = useActiveNumbers(caseId);
-  const [windowSeconds, setWindowSeconds] = useState("");
-  const [title, setTitle] = useState("");
   const [why, setWhy] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
 
   const submit = async () => {
-    const p = periodBody(period);
+    const p = periodBody({ from: period.from ? `${period.from.slice(0, 16)}:00` : "", to: period.to ? `${period.to.slice(0, 16)}:59` : "" });
     let problemText = !p.ok ? p.problem : entityProblem(entities, 1, 10);
-    const n = Number(windowSeconds);
-    if (!problemText && windowSeconds.trim() !== "" && !(Number.isInteger(n) && n >= 1 && n <= 86_400)) {
-      problemText = "The optional co-location window must be 1–86400 seconds.";
-    }
-    if (!problemText && title.length > 200) problemText = "The title is longer than 200 characters.";
     if (!problemText && why.trim().length < MIN_WHY) problemText = `Say why the report is needed (at least ${MIN_WHY} characters): the approver sees it.`;
     setProblem(problemText);
     if (!p.ok || problemText) return;
@@ -82,8 +80,6 @@ function CreateForm({ caseId, fetchImpl, onCreated }: { caseId: string; fetchImp
         entities: entityBody(entities),
         time_from: p.time_from,
         time_to: p.time_to,
-        ...(windowSeconds.trim() !== "" ? { window_seconds: n } : {}),
-        ...(title.trim() ? { title: title.trim() } : {}),
         justification: why.trim(),
       },
     });
@@ -103,20 +99,21 @@ function CreateForm({ caseId, fetchImpl, onCreated }: { caseId: string; fetchImp
         </select>
       </div>
       <EntityFields entities={entities} onChange={setEntities} min={1} max={10} legend="Number or device" suggestions={active} />
-      <PeriodFields period={period} onChange={setPeriod} />
-      <details className="more-filters" data-section="more-options">
-        <summary>More options</summary>
-        <label htmlFor={`${id}-w`}>Co-location window in seconds (optional)</label>
-        <input id={`${id}-w`} type="number" min={1} max={86400} value={windowSeconds} onChange={(e) => setWindowSeconds(e.target.value)} />
-        <label htmlFor={`${id}-t`}>Title (optional)</label>
-        <input id={`${id}-t`} type="text" maxLength={200} autoComplete="off" value={title} onChange={(e) => setTitle(e.target.value)} />
-      </details>
       <div className="field">
-        <label htmlFor={`${id}-why`}>Why is this report needed? (the approver sees this)</label>
-        <textarea id={`${id}-why`} maxLength={2000} value={why} onChange={(e) => setWhy(e.target.value)} />
+        <label htmlFor={`${id}-from`}>From{zone ? ` (${zone})` : ""}</label>
+        <input id={`${id}-from`} type="datetime-local" required value={period.from} onChange={(e) => setPeriod({ ...period, from: e.target.value })} />
+      </div>
+      <div className="field">
+        <label htmlFor={`${id}-to`}>To{zone ? ` (${zone})` : ""}</label>
+        <input id={`${id}-to`} type="datetime-local" required value={period.to} onChange={(e) => setPeriod({ ...period, to: e.target.value })} />
+      </div>
+      <div className="field report-why">
+        <label htmlFor={`${id}-why`}>Why is this report needed?</label>
+        <textarea id={`${id}-why`} rows={3} maxLength={2000} placeholder="For example: court request of 20 Dec 2026 for the movements of the suspect's number" value={why} onChange={(e) => setWhy(e.target.value)} />
+        <span className="hint">The approver sees this · at least {MIN_WHY} characters</span>
       </div>
       <FormProblem problem={problem} />
-      <button type="submit">Create and send for approval</button>
+      <button type="submit">Create</button>
       <CallStatus state={create.state} label="Creating report…" />
       {create.state.status === "success" && (
         <div role="status" className="success">
@@ -163,8 +160,7 @@ export function ReportsScreen({ caseId, fetchImpl }: { caseId: string; fetchImpl
   const zone = zoneLabel();
 
   return (
-    <ScreenFrame view="reports" caseId={caseId} title="Reports">
-      <NotCertifiedNotice />
+    <ScreenFrame view="reports" caseId={caseId} title="Exports" hideTitle>
       <section className="panel" aria-labelledby="report-create-h">
         <h3 id="report-create-h">Create a report</h3>
         <CreateForm caseId={caseId} fetchImpl={fetchImpl} onCreated={load} />
@@ -172,9 +168,6 @@ export function ReportsScreen({ caseId, fetchImpl }: { caseId: string; fetchImpl
       <section className="panel" aria-labelledby="report-history-h">
         <div className="section-head">
           <h3 id="report-history-h">Exports for {caseId}</h3>
-          <button type="button" onClick={load}>
-            Refresh
-          </button>
         </div>
         <CallStatus state={list.state} />
         {reports && reports.length === 0 && <EmptyState>No reports have been created for this case.</EmptyState>}
@@ -201,6 +194,10 @@ export function ReportsScreen({ caseId, fetchImpl }: { caseId: string; fetchImpl
           </table></div>
         )}
       </section>
+      <p className="hint" data-section="report-contents">
+        The report covers the serving-tower locations of the numbers or devices in the period, common sites, co-location,
+        data quality and limitations, the audit trail and the chain of custody.
+      </p>
     </ScreenFrame>
   );
 }

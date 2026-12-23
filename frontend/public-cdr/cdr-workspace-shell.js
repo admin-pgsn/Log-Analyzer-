@@ -85,9 +85,9 @@
       { id: "audit", label: "Audit & Custody", icon: "audit", subs: [
         { label: "Audit trail", href: k + "/audit", app: "d3", re: d3("audit") },
         { label: "Chain of custody", href: k + "/custody", app: "d3", re: d3("custody") } ] },
-      { id: "reports", label: "Reports", icon: "report", subs: [
-        { label: "Location reports", href: k + "/reports", app: "d3", re: d3("reports") },
-        { label: "Analysis report", href: ORIGIN.d2 + "/report", app: "d2", re: /^\/report/ } ] }
+      { id: "reports", label: "Exports", icon: "report", subs: [
+        { label: "Location Report", href: k + "/reports", app: "d3", re: d3("reports") },
+        { label: "Analysis Report", href: ORIGIN.d2 + "/report", app: "d2", re: /^\/report/ } ] }
     ];
   }
   /* The importer navigates to the progress page with router state { processError, ... } right after the wizard (and after a mapping

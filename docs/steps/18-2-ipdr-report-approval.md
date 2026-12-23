@@ -21,7 +21,7 @@ A report is **requested**, then **approved or rejected** by someone else. Only a
 - IPDR's own login (not through Knight Hawk) carries no Knight Hawk role and stays unrestricted.
 
 ## What the screens show
-- **IPDR Analysis → Exports** is now a plain list: Created, By, Source, Recipient, **Status** (Waiting for approval / Approved by NAME / Rejected: reason). The button reads **Request signed report**. The "By" column shows the real person, no longer `ipdr_admin`. The **Integrity** and **Files** columns were removed from this tab.
+- **IPDR Analysis → Exports** is now a plain list: Created, By, Source, Recipient, **Status** (Waiting for approval / Approved by NAME / Rejected: reason). The button reads **Request signed report** (since 2026-12-22: **Create**, and the Source column is gone; see "Screen clean-up" below). The "By" column shows the real person, no longer `ipdr_admin`. The **Integrity** and **Files** columns were removed from this tab.
 - **Report approvals** (new item in the left menu, for every role that can see IPDR Analysis, including Analyst and Viewer):
   - **Waiting for my decision** (approvers): Review, Approve, Reject.
   - **My requests** (everyone who can request): status, Download, Fix and send again.
@@ -73,5 +73,20 @@ The same rules (`app/ipdr/exports/approval.py`) now apply to **CDR reports** (th
 - **CDR → Reports → Analysis report:** a new **"Exports for <case>"** list under the form shows Created, By, Format and Status. Status reads "Waiting for approval", "Approved by …" or "Rejected: reason (by …)". It comes from `GET /analytics/reports`, which lists the `report.export` events of the CDR audit trail with the approval of each requested report. Reports made before approvals show as "Approved".
 - **CDR → Reports → Location reports:** the big history table (size, SHA-256, integrity, Download, Preview, Export with justification) was replaced by the same simple list. Option A, owner decision: there are no buttons, and approved reports are downloaded from **Report approvals**. `GET /cases/{case}/reports` now also returns `decided_by` and `decision_reason`, and leaves out deleted requests.
 - No "Report" column in the CDR lists (owner decision).
+
+### Screen clean-up (2026-12-22, evening; owner requests, local only)
+- **Buttons:** "Create and send for approval" (CDR Analysis Report, CDR Location Report) and "Request signed report" / "Request signed export" (IPDR Exports) all read **Create**. The behaviour is unchanged: the report still waits for approval.
+- **Exports tables:** the CDR Analysis Report and IPDR Exports lists now use the same bordered table as the CDR Location Report (grey header row, light alternate rows). No Refresh button on any of the three lists; they reload after Create and when the page opens.
+- **CDR tab names:** the top tab next to Audit & Custody is **Exports** (was Reports). Its two tabs are **Location Report** and **Analysis Report**. Menu labels are in `frontend/public-cdr/cdr-workspace-shell.js`.
+- **CDR Location Report screen** (`frontend/src/pages/cdr-location/ReportsScreen.tsx`):
+  - The "Exports" page heading is hidden (kept for screen readers through `ScreenFrame hideTitle`), and the yellow NOT CERTIFIED notice was removed.
+  - **More options** (optional report title and co-location window) was removed; reports use the standard title and window.
+  - **Period** is now two fields, **From (IST)** and **To (IST)**, laid out as on the Analysis Report, each with a **date and a time**. The To minute is included (sent as hh:mm:59). Other CDR screens keep the shared Period box.
+  - A line under the Exports table says what the report covers (serving-tower locations, common sites, co-location, data quality and limitations, audit trail, chain of custody).
+- **CDR Analysis Report screen** (`frontend/src/pages/cdr-search/Report.tsx`): **From (IST)** and **To (IST)** take a date and a time (default 00:00 a year ago to 23:59 today) and are sent as `start_time` / `end_time` with the UTC offset (the To minute included); page heading "Exports"; the form is a **Create a report** card laid out as the Location one (labels on one line, Create on its own row). The NOT CERTIFIED line after the Exports table was removed.
+- **"Why is this report needed?" box** (both CDR screens): two columns wide, about three lines high, a light border with a blue focus ring, an example inside the box and the note "The approver sees this · at least 10 characters".
+- **IPDR Exports form:** the Recipient box is lined up with the Justification box.
+- IPDR is a patch of the prebuilt bundle (`frontend/ipdr-dist/assets/index-KhNamed1.js` and `index-BOf_ragT.css`); the CDR screens are rebuilt with `npm run build:cdr`.
+
 - **Deployment:** local only. The shared database is at main migration `0030`. The Azure app (still at `0029`) will not start if it is restarted before it is deployed with this version (`alembic upgrade head` cannot find `0030`).
 

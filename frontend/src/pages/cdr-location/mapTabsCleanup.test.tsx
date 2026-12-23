@@ -336,22 +336,22 @@ describe("Reports page (location reports)", () => {
     expect(fileSize(null)).toBe("–");
   });
 
-  it("one notice, no jump tabs, no empty preview box; create form with plain format, picker, 12-month period and folded options", async () => {
+  it("one notice, no jump tabs, no empty preview box; create form with plain format, picker, 12-month period, no More options, hidden heading", async () => {
     const api = mockApi([{ match: /\/reports$/, method: "GET", body: envelope([]) }]);
     const { container } = render(<ReportsScreen caseId="SAMPLE-CASE-001" fetchImpl={api.fetchImpl} />);
     await screen.findByText("No reports have been created for this case.");
-    expect(screen.getByRole("heading", { level: 2, name: "Reports" })).toBeTruthy();
-    expect(container.querySelectorAll(".notice")).toHaveLength(1);
-    expect(container.querySelector("[data-notice='not-certified']")?.textContent).toMatch(/NOT CERTIFIED.*not proof/);
+    expect(screen.getByRole("heading", { level: 2, name: "Exports" }).className).toBe("visually-hidden");
+    expect(container.querySelectorAll(".notice")).toHaveLength(0);
+    expect(container.querySelector("[data-notice='not-certified']")).toBeNull();
     expect(container.querySelector(".jump-tabs")).toBeNull();
     expect(container.querySelector(".report-preview")).toBeNull();
     expect(screen.getByRole("option", { name: "PDF – to read or print" })).toBeTruthy();
     expect(screen.getByRole("option", { name: "Excel – to analyse" })).toBeTruthy();
-    expect((screen.getByLabelText("From") as HTMLInputElement).value).toMatch(/^\d{4}-\d{2}-\d{2}T/);
-    const more = container.querySelector("details[data-section='more-options']") as HTMLDetailsElement;
-    expect(more.open).toBe(false);
-    expect(more.contains(screen.getByLabelText("Title (optional)"))).toBe(true);
-    expect(more.contains(screen.getByLabelText(/Co-location window/))).toBe(true);
+    expect((screen.getByLabelText(/^From/) as HTMLInputElement).value).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
+    expect(container.querySelector("fieldset.period-fields")).toBeNull();
+    expect(container.querySelector("details[data-section='more-options']")).toBeNull();
+    expect(screen.queryByLabelText("Title (optional)")).toBeNull();
+    expect(screen.queryByLabelText(/Co-location window/)).toBeNull();
   });
 
   it("history: the IPDR-style Exports list (created, by, format, status), with no buttons", async () => {

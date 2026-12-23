@@ -1359,3 +1359,11 @@ details.hash-fold[open] > code { display: block; word-break: break-all; margin-t
 /* real-map panels on the analysis pages (co-location, anomalies) */
 .analysis-map { min-height: 320px; }
 .analysis-map .map-shell { margin: 0; }
+
+/* Location reports (2026-12-22): the "Why" box sits next to Period, as tall as the Period card. */
+.report-why { grid-column: span 2; }
+.report-why textarea { width: 100%; min-height: 84px; max-height: 220px; resize: vertical; padding: 8px 10px; font: inherit; font-size: 0.9rem; line-height: 1.4; border: 1px solid var(--border); border-radius: var(--radius); background: #fff; box-sizing: border-box; }
+.report-why textarea:focus { outline: none; border-color: var(--blue-600); box-shadow: 0 0 0 3px rgba(0, 121, 198, 0.15); }
+.report-why textarea::placeholder { color: var(--text-muted); }
+.report-why .hint { font-size: 0.78rem; margin: 0; }
+@media (max-width: 900px) { .report-why { grid-column: 1 / -1; } }

@@ -211,12 +211,12 @@ If two-step verification is required in your organisation, sealing, hand-overs, 
 
 A report is **requested**, then approved by someone else, and only then can it be downloaded. This applies to signed IPDR reports, CDR reports (analysis and location reports) and Case reports.
 
-1. In **IPDR Analysis → Exports**, fill the form and choose **Request signed report**. The Exports list (Created, By, Recipient, Status) shows its **Status**: *Waiting for approval*.
+1. In **IPDR Analysis → Exports**, fill the form and choose **Create**. The Exports list (Created, By, Recipient, Status) shows its **Status**: *Waiting for approval*.
 2. The Supervisor or Administrator of the case's station (or a Super Admin) gets a notice and approves or rejects it. A Supervisor's own report is approved by a Super Admin.
 3. You get a notice when it is decided. Open **Report approvals** in the menu: **My requests** shows the status; once approved, **Download** (the server checks the report's signature and files on every download, so there is no separate Verify step).
 4. If it was **rejected**, the reason is shown. Use **Fix and send again** (with a note) or request a new report.
 
-**CDR reports.** In **CDR Analysis → Reports**, both tabs (Analysis report, Location reports) ask **Why is this report needed?** and have the button **Create and send for approval**. Under the form, **Exports for <case>** lists every report of the case: Created, By, Format and Status (*Waiting for approval*, *Approved by …*, *Rejected: reason (by …)*). Download approved reports from **Report approvals**.
+**CDR reports.** In **CDR Analysis → Exports**, both tabs (**Location Report**, **Analysis Report**) have a **Create a report** card. Choose the format, the number(s), the period (**From (IST)** and **To (IST)**, each a date and a time) and say **Why is this report needed?** (at least 10 characters; the approver sees it), then **Create**. Under the form, **Exports for <case>** lists every report of the case: Created, By, Format and Status (*Waiting for approval*, *Approved by …*, *Rejected: reason (by …)*). The list updates by itself after Create. Download approved reports from **Report approvals**.
 
 **Case reports.** In a case's **Reports** tab, **Generate and send for approval**; the PDF button appears once it is approved.
 

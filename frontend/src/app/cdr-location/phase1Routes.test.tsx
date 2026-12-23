@@ -43,7 +43,7 @@ describe("App with Phase 1 screens", () => {
       <App session={productionSession} pathname={`/cases/SAMPLE-CASE-001/${view}`} fetchImpl={offline} />,
     );
     // the geographic search has its own plain heading (the case is already in the page header)
-    const plain: Record<string, string> = { "geo-search": "Geographic search", timeline: "Timeline", "co-location": "Co-location", anomalies: "Location anomalies", audit: "Audit trail", custody: "Chain of custody", reports: "Reports" };
+    const plain: Record<string, string> = { "geo-search": "Geographic search", timeline: "Timeline", "co-location": "Co-location", anomalies: "Location anomalies", audit: "Audit trail", custody: "Chain of custody", reports: "Exports" };
     const heading = plain[view] ?? `${CASE_VIEW_TITLES[view]} – case SAMPLE-CASE-001`;
     expect(screen.getByRole("heading", { level: 2, name: heading })).toBeTruthy();
     expect(container.querySelector(`[data-screen='${view}']`)).not.toBeNull();

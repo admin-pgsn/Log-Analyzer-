@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { envelope, errorBody, expectIdentifiersOnlyInBody, fillIdentifiers, fillPeriod, IDENTIFIERS, mockApi } from "../../test/cdr-location/mockApi";
+import { envelope, errorBody, expectIdentifiersOnlyInBody, fillIdentifiers, IDENTIFIERS, mockApi } from "../../test/cdr-location/mockApi";
 import { ReportsScreen } from "./ReportsScreen";
 
 const REPORT_ID = "33333333-4444-4555-8666-777777777777";
@@ -24,11 +24,11 @@ const LIST = /^\/api\/cdr\/cases\/SAMPLE-CASE-001\/reports$/;
 afterEach(cleanup);
 
 describe("ReportsScreen", () => {
-  it("loads the history with a loading state and shows the not-certified disclaimer", async () => {
+  it("loads the history with a loading state without the not-certified notice", async () => {
     const api = mockApi([{ match: LIST, method: "GET", pending: true }]);
     const { container } = render(<ReportsScreen caseId="SAMPLE-CASE-001" fetchImpl={api.fetchImpl} />);
     expect(await screen.findByText("Loading…")).toBeTruthy();
-    expect(container.querySelector("[data-notice='not-certified']")?.textContent).toContain("NOT CERTIFIED");
+    expect(container.querySelector("[data-notice='not-certified']")).toBeNull();
   });
 
   it("lists the reports as the IPDR Exports list: who, format and the approval in words", async () => {
@@ -78,18 +78,20 @@ describe("ReportsScreen", () => {
     await screen.findByText("No reports have been created for this case.");
     fireEvent.change(screen.getByLabelText("Format"), { target: { value: "xlsx" } });
     fillIdentifiers([IDENTIFIERS[0], IDENTIFIERS[1]]);
-    fillPeriod();
-    fireEvent.change(screen.getByLabelText("Title (optional)"), { target: { value: "Weekly" } });
+    fireEvent.change(screen.getByLabelText(/^From/), { target: { value: "2026-01-01T08:00" } });
+    fireEvent.change(screen.getByLabelText(/^To/), { target: { value: "2026-01-02T18:30" } });
     fireEvent.change(screen.getByLabelText(/Why is this report needed/), { target: { value: "Weekly review of the case" } });
-    fireEvent.click(screen.getByRole("button", { name: "Create and send for approval" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
     expect(await screen.findByText(/Report created \(HTTP 201\)/)).toBeTruthy();
     expect(screen.getByText(DISCLAIMER)).toBeTruthy();
     const post = api.calls.find((c) => c.method === "POST");
     const body = JSON.parse(post?.body ?? "{}");
     expect(body.format).toBe("xlsx");
-    expect(body.title).toBe("Weekly");
+    expect(body.title).toBeUndefined();
     expect(body.window_seconds).toBeUndefined();
     expect(body.justification).toBe("Weekly review of the case");
+    expect(body.time_from).toMatch(/^2026-01-01T08:00:00[+-]\d{2}:\d{2}$/);
+    expect(body.time_to).toMatch(/^2026-01-02T18:30:59[+-]\d{2}:\d{2}$/);
     expectIdentifiersOnlyInBody(api.calls, [IDENTIFIERS[0], IDENTIFIERS[1]]);
     // History is reloaded after creation.
     await waitFor(() => expect(api.calls.filter((c) => c.method === "GET").length).toBe(2));

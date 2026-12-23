@@ -280,6 +280,14 @@ h1, h2, h3 { color: #212529; }
 /* ---------------------------------------------------------------- Call graph clean-up */
 .section-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
 .section-head .section-title { margin: 0; }
+/* Exports for <case> (Analysis report): the same bordered table as the Location reports list. */
+.exports-card .table-scroll { overflow-x: auto; max-width: 100%; }
+.exports-card .card-head h2 { margin: 0; }
+.table.exports-table { font-size: 0.85rem; }
+.table.exports-table th, .table.exports-table td { border: 1px solid #d5dde5; padding: 0.3rem 0.5rem; white-space: normal; }
+.table.exports-table thead th { background: #eef2f7; color: #212529; font-weight: 600; position: static; }
+.table.exports-table tbody tr:nth-child(even) { background: #fafbfc; }
+.table.exports-table td:first-child { white-space: nowrap; }
 .how-to-read { margin-top: 8px; }
 .how-to-read > summary { cursor: pointer; font-weight: 600; color: var(--accent); width: fit-content; }
 .how-to-read > .muted, .how-to-read > .disclaimer { margin-top: 8px; }
@@ -306,3 +314,11 @@ details.limits { border: 1px solid var(--border); border-radius: var(--radius); 
 details.limits > summary, details.why > summary { cursor: pointer; font-weight: 600; color: var(--accent); }
 details.why { margin-top: 8px; }
 details.why > dl { margin-top: 8px; }
+
+/* Analysis Report (2026-12-22): the create form laid out as the Location Report one, labels on one line, Create below. */
+.filters.report-create { align-items: start; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.report-create .report-why { grid-column: span 2; }
+.report-create textarea { width: 100%; min-height: 84px; max-height: 220px; resize: vertical; padding: 8px 10px; font: inherit; font-size: 13px; line-height: 1.4; border: 1px solid var(--border); border-radius: var(--radius); background: #fff; box-sizing: border-box; }
+.report-create textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0, 121, 198, 0.15); }
+@media (max-width: 900px) { .report-create .report-why { grid-column: 1 / -1; } }
+.report-create .report-create-actions { grid-column: 1 / -1; }

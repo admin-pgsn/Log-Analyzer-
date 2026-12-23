@@ -28,3 +28,8 @@ button{min-height:38px}
 .tab-btn{font-weight:400}
 .tab-btn.active{font-weight:400;text-shadow:0 0 0 currentColor,.4px 0 0 currentColor}
 .content .card>h3:first-child,.content .card>.results-head:first-child{margin-top:0}
+
+/* Exports for <case>: the same bordered table with a Refresh button as the CDR Location reports list. */
+.exports-card .exports-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}.exports-card .exports-head h3{margin:0}.exports-card .table-wrap{border:0;border-radius:0}.exports-card table{font-size:.85rem}.exports-card th,.exports-card td{border:1px solid #d5dde5;padding:.3rem .5rem;white-space:normal}.exports-card th{background:#eef2f7;color:#212529;font-weight:600;position:static}.exports-card tbody tr:nth-child(2n){background:#fafbfc}.exports-card td:first-child{white-space:nowrap}
+/* New export form: Justification and Recipient boxes on one line (the Justification hint wraps its label). */
+form[aria-label="New export"]>.field{align-self:end}

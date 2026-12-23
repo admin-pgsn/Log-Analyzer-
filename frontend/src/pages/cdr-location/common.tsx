@@ -5,11 +5,11 @@ import { asArray, generatedAt } from "../../components/cdr-location/format";
 import { plainNotice } from "../../components/cdr-location/Notices";
 
 /** `title`: replaces the default "<view title> – case <id>" heading (the case is already shown in the page header). */
-export function ScreenFrame({ view, caseId, children, title }: { view: CaseView | "map"; caseId: string; children: ReactNode; title?: string }) {
+export function ScreenFrame({ view, caseId, children, title, hideTitle = false }: { view: CaseView | "map"; caseId: string; children: ReactNode; title?: string; hideTitle?: boolean }) {
   const headingId = `screen-${view}-h`;
   return (
     <section className="screen" aria-labelledby={headingId} data-screen={view}>
-      <h2 id={headingId}>
+      <h2 id={headingId} className={hideTitle ? "visually-hidden" : undefined}>
         {title ?? `${CASE_VIEW_TITLES[view]} – case ${caseId}`}
       </h2>
       {children}
